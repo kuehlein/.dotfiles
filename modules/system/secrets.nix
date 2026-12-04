@@ -7,7 +7,7 @@
     defaultSopsFile = ../../secrets/secrets.yaml;
 
     # Validate that sops can decrypt at build time
-    validateSopsFiles = false; # Set to true after testing
+    validateSopsFiles = true;
 
     # Age key derived from SSH host key
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];

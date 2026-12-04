@@ -34,6 +34,7 @@
 
           # System modules
           ./modules/system/boot.nix
+          ./modules/system/nix.nix
           ./modules/system/networking.nix
           ./modules/system/packages.nix
           ./modules/system/secrets.nix

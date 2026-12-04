@@ -18,7 +18,7 @@
 
   programs.ssh = {
     enable = true;
-    matchBlocks = {
+    settings = {
       "github.com" = {
         hostname = "github.com";
         user = "git";
@@ -26,6 +26,7 @@
         # See: modules/system/secrets.nix
         identityFile = "~/.ssh/id_ed25519_github";
         identitiesOnly = true;
+        addKeysToAgent = "yes"; # cache the key in the agent on first use
       };
     };
   };

@@ -20,4 +20,7 @@
   };
 
   security.polkit.enable = true;
+
+  # Unlock gnome-keyring at login so the ssh agent + stored secrets are usable.
+  security.pam.services.ly.enableGnomeKeyring = true;
 }

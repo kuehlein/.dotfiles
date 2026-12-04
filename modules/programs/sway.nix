@@ -7,11 +7,11 @@ in {
       (builtins.readFile swayConfig)
       "output * bg ${wallpaper} fill"
     ];
-    sessionVariables.WLR_NO_HARDWARE_CURSORS = "1";
   };
 
   fonts.packages = with pkgs; [
     maple-mono.NF
+    noto-fonts-cjk-sans # CJK coverage (fcitx5 Chinese input)
   ];
 
   programs.sway = {
