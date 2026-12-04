@@ -16,7 +16,7 @@
       kitty
 
       # Desktop
-      swaylock swayidle
+      swaylock
     ];
     wrapperFeatures.gtk = true;
   };

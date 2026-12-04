@@ -6,7 +6,7 @@
 # extraConfig). The *themed* lines are generated from theme.nix; the behavior
 # lives in the raw ./sway-config. sway reads ~/.config/sway/config (written
 # here) in preference to /etc/sway/config.
-{ ... }:
+{ pkgs, ... }:
 let
   theme = import ../../theme.nix;
   c = theme.colors;
@@ -44,12 +44,34 @@ in
     enable = true;
     package = null; # NixOS programs.sway provides SwayFX + session wiring
     checkConfig = false; # no-op with package=null (sway --validate needs the pkg)
-    systemd.enable = false; # keep current behavior; HM user-services come in a later step
+    systemd.enable = true; # wires sway-session.target so HM user services (swayidle, …) start
     config = null; # supply the whole config as text (keeps the readable raw file)
     extraConfig = builtins.concatStringsSep "\n" [
       swayTheme
       (builtins.readFile ./sway-config)
       "output * bg ${wallpaper} fill"
+    ];
+  };
+
+  # Idle: lock after 4 min, suspend after 5 (replaces the raw `exec swayidle`).
+  services.swayidle = {
+    enable = true;
+    extraArgs = [ "-w" ];
+    timeouts = [
+      {
+        timeout = 240;
+        command = "${pkgs.swaylock}/bin/swaylock -f";
+      }
+      {
+        timeout = 300;
+        command = "${pkgs.systemd}/bin/systemctl suspend";
+      }
+    ];
+    events = [
+      {
+        event = "before-sleep";
+        command = "${pkgs.swaylock}/bin/swaylock -f";
+      }
     ];
   };
 }

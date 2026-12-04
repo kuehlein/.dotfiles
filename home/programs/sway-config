@@ -14,11 +14,7 @@ output eDP-1 pos 1920 0 res 1920x1080@60Hz
 exec nm-applet
 # Start fcitx5 for Chinese input
 exec fcitx5 -d
-# Idle management: lock after 4 minutes, sleep after 5 minutes
-exec swayidle -w \
-  timeout 240 'swaylock -f' \
-  timeout 300 'systemctl suspend' \
-  before-sleep 'swaylock -f'
+# Idle/lock + auto-suspend are handled by services.swayidle (home/programs/sway.nix).
 # Lock immediately on lid close (more reliable than relying on before-sleep timing)
 bindswitch --reload --locked lid:on exec swaylock -f
 # =================================================================
@@ -165,3 +161,37 @@ bindsym $mod+Shift+9 move container to workspace number 9
 bindsym $mod+Shift+0 move container to workspace number 10
 
 bindsym $mod+a focus parent
+# ================================================================
+
+
+# ===================== RESIZE / SCRATCHPAD / RULES / GESTURES ====
+# Resize mode: $mod+r, then hjkl / arrows; Enter or Escape to leave.
+mode "resize" {
+  bindsym $left resize shrink width 10px
+  bindsym $down resize grow height 10px
+  bindsym $up resize shrink height 10px
+  bindsym $right resize grow width 10px
+  bindsym Left resize shrink width 10px
+  bindsym Down resize grow height 10px
+  bindsym Up resize shrink height 10px
+  bindsym Right resize grow width 10px
+  bindsym Return mode "default"
+  bindsym Escape mode "default"
+}
+bindsym $mod+r mode "resize"
+
+# Scratchpad — the tiling "minimize": stash a window, then summon it back.
+bindsym $mod+Shift+minus move scratchpad
+bindsym $mod+minus scratchpad show
+
+# Float dialogs / pop-ups by default (keep the tiling grid for real windows).
+for_window [window_role="dialog"] floating enable
+for_window [window_role="pop-up"] floating enable
+for_window [window_type="dialog"] floating enable
+for_window [app_id="pavucontrol"] floating enable
+for_window [app_id="nm-connection-editor"] floating enable
+
+# Touchpad: swipe to switch workspaces.
+bindgesture swipe:right workspace prev
+bindgesture swipe:left workspace next
+# ================================================================
