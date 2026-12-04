@@ -74,4 +74,25 @@ in
       }
     ];
   };
+
+  # Declarative output layout + hotplug (replaces the hardcoded `output …` lines).
+  # "docked" = Dell (DP-2) left + laptop (eDP-1) right; "laptop" = eDP-1 only.
+  services.kanshi = {
+    enable = true;
+    settings = [
+      {
+        profile.name = "docked";
+        profile.outputs = [
+          { criteria = "DP-2"; mode = "1920x1080@60Hz"; position = "0,0"; status = "enable"; }
+          { criteria = "eDP-1"; mode = "1920x1080@60Hz"; position = "1920,0"; status = "enable"; }
+        ];
+      }
+      {
+        profile.name = "laptop";
+        profile.outputs = [
+          { criteria = "eDP-1"; mode = "1920x1080@60Hz"; position = "0,0"; status = "enable"; }
+        ];
+      }
+    ];
+  };
 }
