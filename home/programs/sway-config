@@ -1,9 +1,11 @@
 # ===================== BASIC START-UP STUFF ======================
 # (the default font is generated from theme.nix — see modules/programs/sway.nix)
 
-# Import environment into systemd and D-Bus for services like portals
-exec systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP
-exec dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP
+# Environment import + sway-session.target startup are handled (in the correct
+# order) by home-manager's systemd integration (wayland.windowManager.sway
+# .systemd.enable = true) — see home/programs/sway.nix. Don't re-add a manual
+# `systemctl --user import-environment` here: it races with HM's and breaks the
+# WAYLAND_DISPLAY condition on user services like swayidle.
 
 # ===================== MONITOR/OUTPUT CONFIGURATION ==============
 # Personal external monitor (Dell) on the left, laptop screen on the right
