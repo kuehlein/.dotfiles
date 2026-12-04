@@ -1,0 +1,12 @@
+# Nix build outputs (created by `nixos-rebuild build` / `nix build`)
+result
+result-*
+
+# Local, per-machine agent overrides — never commit
+/CLAUDE.local.md
+/.claude/settings.local.json
+
+# Editor / OS cruft
+*.swp
+*~
+.DS_Store

@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(nix eval:*)",
+      "Bash(nixos-rebuild dry-build:*)",
+      "Bash(nixos-rebuild build:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)"
+    ],
+    "deny": [
+      "Bash(sudo nixos-rebuild switch:*)",
+      "Bash(sudo nixos-rebuild boot:*)",
+      "Bash(sudo nixos-rebuild test:*)"
+    ]
+  }
+}
