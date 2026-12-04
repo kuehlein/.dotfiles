@@ -2,12 +2,13 @@
 
 *Status: Stages 0–1 done; restructure (2–3) next. Last updated 2026-12-04.*
 
-Four intertwined efforts, staged so **every stage builds, boots, and is independently revertible**:
+Five intertwined efforts, staged so **every stage builds, boots, and is independently revertible**:
 
 1. **Cleanup & consolidation** — dead code gone, theming unified into one source of truth. ✅
 2. **Work/personal separation** — a sandboxed, non-admin `work` user beside personal.
 3. **Security** — disk encryption, per-user secrets, ssh hygiene, post-quantum context.
 4. **Chicago95 / Windows-95 look** — migrate the *style* (not the content) of the desktop.
+5. **Session persistence** — survive reboots: hibernate (set up at the LUKS step) + app-level restore meanwhile.
 
 ## Decisions
 
@@ -20,6 +21,9 @@ Four intertwined efforts, staged so **every stage builds, boots, and is independ
 - **Sway → home-manager (the "B" migration).** Now that it's multi-user, sway + desktop services live in `home/common.nix`; this is the coherent per-user home and makes HM user-services integrate cleanly. `theme.nix` (Stage 1) carries over unchanged.
 - **Sequencing → restructure first, then Chicago95.** Rework is low either way (the look lives in `theme.nix`), so structure/security foundation first.
 - **Isolation tier → separate Unix user + LUKS as the baseline (tier 2).** Flatpak sandboxes a specific semi-trusted app; a microVM is an **optional, on-demand** tool for running untrusted code *headless* (tier 3) — **not** the daily desktop (GUI-in-VM is experimental = bloat). Containers rejected (GUI needs re-exposing the host Wayland socket, defeating the point).
+
+**2026-12-04 (session persistence)**
+- **Preserve windows across power cycles → hibernate (suspend-to-disk), set up at the LUKS reinstall.** 16 GB RAM, so swap grows to ~18–20 GB and moves **inside LUKS with a persistent key** — this *replaces* the earlier random-key swap plan (random-key is incompatible with hibernate). Immediate stopgap meanwhile: app-level restore (Brave reopen-tabs) + an optional sway app-relaunch helper. Suspend (sleep) already preserves everything within a power cycle.
 
 ---
 
@@ -120,10 +124,10 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
 - **Stage 0 — Hygiene, ergonomics, lean hardening.** ✅ committed `908db36`
 - **Stage 1 — Theme → `theme.nix` single source.** ✅ committed `276b31b`
 - **Stage 2 — Desktop → home-manager + sway sophistication** (single-user `kuehlein` first; the "B" migration):
-  - [ ] Move sway into `wayland.windowManager.sway` (in `home/`, soon `common.nix`), `package = null` (NixOS `programs.sway` keeps providing swayfx + session wiring); drop the `environment.etc."sway/config"` write.
-  - [ ] Themed/structural bits in `config` (from `theme.nix`); keybinds/behavior/swayfx-fx in `extraConfig`. **Preserve the look** (validate no-visual-change).
-  - [ ] HM user services: `services.swayidle`, `services.kanshi` (outputs); `home.pointerCursor`; `qt` module.
-  - [ ] sway features: resize mode, scratchpad, `for_window` float rules, `bindgesture`.
+  - [x] **2a** (committed `233aee1`, live-validated): sway moved into `wayland.windowManager.sway` (`home/programs/sway.nix`) with `package = null` + `config = null` + `extraConfig` — raw `./sway-config` kept readable, theme generated from `theme.nix`; dropped the `environment.etc."sway/config"` write. Byte-identical.
+  - [ ] **2b** — HM user services: `services.swayidle`, `services.kanshi` (outputs, fixes #9); `home.pointerCursor`; `qt` module.
+  - [ ] **2b** — sway features: resize mode, scratchpad, `for_window` float rules, `bindgesture`.
+  - [ ] **2b** — session-persistence stopgap: Brave "continue where you left off"; optional sway helper to relaunch apps into their workspaces on login. (Exact restore via hibernate lands at the LUKS capstone.)
 - **Stage 3 — Multi-user + per-user secrets:**
   - [ ] `home/{common,personal,work}.nix`; wire `home-manager.users.{kuehlein,work}`; `useGlobalPkgs`+`useUserPackages`.
   - [ ] Add non-admin `work` user (not in `wheel`); personal stays admin.
@@ -150,9 +154,9 @@ Sequence (after the repo stages, so the reinstall deploys the finished flake):
 1. Back up `/home/*` + `/etc/nixos` (in git) + the ssh host key + per-user age keys. Verify before wiping.
 2. Boot the NixOS installer. Repartition GPT: ESP ~1 GB + one LUKS partition.
 3. `cryptsetup luksFormat --type luks2 /dev/nvme0n1p2` (defaults are correct) → open `cryptroot` → `mkfs.ext4`.
-4. Random-key encrypted swap (`swapDevices[].randomEncryption.enable = true`) — you suspend, not hibernate.
-5. Restore `/home` + host key; flake at `/etc/nixos`; add `boot.initrd.luks.devices."cryptroot"`; regenerate `hardware-configuration.nix`.
-6. `nixos-install --flake /etc/nixos#t490`; reboot; unlock.
+4. Swap **inside LUKS, persistent-key, ≥ RAM (~18–20 GB)** — a swap volume in the LUKS container (or an encrypted swapfile on the LUKS root). Enables **hibernate** (random-key swap would preclude it); still encrypted.
+5. Restore `/home` + host key; flake at `/etc/nixos`; add `boot.initrd.luks.devices."cryptroot"` and `boot.resumeDevice = "/dev/mapper/<swap>"` (initrd unlocks LUKS, then resumes); regenerate `hardware-configuration.nix`.
+6. `nixos-install --flake /etc/nixos#t490`; reboot; unlock. Verify `systemctl hibernate` restores the session.
 7. Optional TPM2+**PIN** unlock (`systemd-cryptenroll`, needs `boot.initrd.systemd.enable`). TPM-only is weaker vs theft — PIN or skip.
 
 ---
@@ -169,6 +173,7 @@ Sequence (after the repo stages, so the reinstall deploys the finished flake):
 | TPM-only unlock weak vs theft | Med | PIN, or skip. |
 | Quickshell vendored upstream; edits collide | Low | Keep the Chicago95 palette a clearly-marked local override. |
 | Stale `home-manager` input vs nixpkgs | Low | `nix flake update` + `dry-build` before `switch`. |
+| Hibernate unreliable on this hardware | Low | Intel-only ThinkPad; test `systemctl hibernate` at the LUKS step before relying on it; suspend stays the daily default. |
 
 ---
 
