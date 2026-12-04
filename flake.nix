@@ -40,6 +40,7 @@
           ./modules/system/secrets.nix
           ./modules/system/security.nix
           ./modules/system/users.nix
+          ./modules/system/contracts.nix
 
           # Services
           ./modules/services/audio.nix
