@@ -123,11 +123,12 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
 
 - **Stage 0 — Hygiene, ergonomics, lean hardening.** ✅ committed `908db36`
 - **Stage 1 — Theme → `theme.nix` single source.** ✅ committed `276b31b`
-- **Stage 2 — Desktop → home-manager + sway sophistication** (single-user `kuehlein` first; the "B" migration):
-  - [x] **2a** (committed `233aee1`, live-validated): sway moved into `wayland.windowManager.sway` (`home/programs/sway.nix`) with `package = null` + `config = null` + `extraConfig` — raw `./sway-config` kept readable, theme generated from `theme.nix`; dropped the `environment.etc."sway/config"` write. Byte-identical.
-  - [ ] **2b** — HM user services: `services.swayidle`, `services.kanshi` (outputs, fixes #9); `home.pointerCursor`; `qt` module.
-  - [ ] **2b** — sway features: resize mode, scratchpad, `for_window` float rules, `bindgesture`.
-  - [ ] **2b** — session-persistence stopgap: Brave "continue where you left off"; optional sway helper to relaunch apps into their workspaces on login. (Exact restore via hibernate lands at the LUKS capstone.)
+- **Stage 2 — Desktop → home-manager + sway sophistication** ✅ live-validated:
+  - [x] 2a (`233aee1`): sway → home-manager (`package = null` + `config = null` + `extraConfig`; theme from `theme.nix`; byte-identical).
+  - [x] 2b: **swayidle + kanshi run via `exec`** (`3204cff`), *not* HM systemd services — their `ConditionEnvironment=WAYLAND_DISPLAY` lost a startup race. kanshi config in `xdg.configFile`; docked/laptop output profiles (fixes #9).
+  - [x] 2b: sway features — **direct resize keys `Super+Ctrl+hjkl`** (`ce549d6`, replaced the undiscoverable mode), scratchpad (kept; real taskbar-minimize deferred to Chicago95), `for_window` float rules, `bindgesture` swipes.
+  - [ ] Deferred to the Chicago95 stage: `home.pointerCursor` + `qt` module (needed for the re-skin).
+  - [ ] Small pending: Brave "continue where you left off" (session stopgap); full exact-restore = hibernate at the LUKS capstone.
 - **Stage 3 — Multi-user + per-user secrets:**
   - [ ] `home/{common,personal,work}.nix`; wire `home-manager.users.{kuehlein,work}`; `useGlobalPkgs`+`useUserPackages`.
   - [ ] Add non-admin `work` user (not in `wheel`); personal stays admin.
