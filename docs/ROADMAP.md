@@ -1,173 +1,180 @@
-# Roadmap: cleanup, security, and the Chicago95 migration
+# Roadmap: cleanup, security, work/personal separation, and Chicago95
 
-*Status: planning → ready to implement. Last updated 2026-12-03.*
+*Status: Stages 0–1 done; restructure (2–3) next. Last updated 2026-12-04.*
 
-This is the working plan for three intertwined efforts on this config:
+Four intertwined efforts, staged so **every stage builds, boots, and is independently revertible**:
 
-1. **Cleanup & consolidation** — remove dead code, unify theming into one source of truth.
-2. **Security** — the real gaps (disk encryption, ssh-agent hygiene), plus the post-quantum context.
-3. **Chicago95 / Windows-95 look** — migrate the *style* (not the content) of the desktop.
+1. **Cleanup & consolidation** — dead code gone, theming unified into one source of truth. ✅
+2. **Work/personal separation** — a sandboxed, non-admin `work` user beside personal.
+3. **Security** — disk encryption, per-user secrets, ssh hygiene, post-quantum context.
+4. **Chicago95 / Windows-95 look** — migrate the *style* (not the content) of the desktop.
 
-It's staged so that **every stage builds, boots, and is independently revertible** — no half-migrated states.
+## Decisions
 
-## Decisions already made (2026-12-03)
+**2026-12-03**
+- **Window-chrome fidelity → "tiling-native Win95 skin."** Keep pure tiling; apply the Win95 *look* where it lands (sway borders/titles, Quickshell panel, GTK/Qt apps, dialogs, login, boot). No fake min/max/close buttons.
+- **Disk encryption → LUKS2 via backup + reinstall** (AES-256-XTS + Argon2id + strong passphrase).
 
-- **Window-chrome fidelity → "tiling-native Win95 skin."** Keep pure tiling. Apply the Win95 *look* everywhere it actually lands (Sway borders/titles, the Quickshell panel/Start menu/launcher, GTK/Qt apps, dialogs, login, boot). **No** chasing fake min/max/close buttons. This sidesteps every Wayland hard-limit.
-- **Disk encryption → LUKS2 via backup + reinstall.** Full-disk LUKS2 (AES-256-XTS + Argon2id + strong passphrase). See the Security track for the exact procedure for this machine.
+**2026-12-04 (work/personal separation)**
+- **Admin model → personal = admin, `work` = non-admin.** Work cannot reach personal's data/secrets/screen/keyring; personal (via sudo) can read work's. The right lean boundary for segregating client work. (Mutual opacity declined — needs a separate admin account / loss of own sudo.)
+- **Sway → home-manager (the "B" migration).** Now that it's multi-user, sway + desktop services live in `home/common.nix`; this is the coherent per-user home and makes HM user-services integrate cleanly. `theme.nix` (Stage 1) carries over unchanged.
+- **Sequencing → restructure first, then Chicago95.** Rework is low either way (the look lives in `theme.nix`), so structure/security foundation first.
+- **Isolation tier → separate Unix user + LUKS as the baseline (tier 2).** Flatpak sandboxes a specific semi-trusted app; a microVM is an **optional, on-demand** tool for running untrusted code *headless* (tier 3) — **not** the daily desktop (GUI-in-VM is experimental = bloat). Containers rejected (GUI needs re-exposing the host Wayland socket, defeating the point).
 
 ---
 
 ## 1. Current-state assessment (adversarial)
 
-Evidence-backed findings, most severe first. "Fix stage" points to the plan below.
+| # | Finding | Severity | Status |
+|---|---------|----------|--------|
+| 1 | **No disk encryption** — root + swap plaintext on a laptop | 🔴 | → Security capstone (LUKS) |
+| 2 | Theming fragmented across ~6 sources; `theme.nix` ~90% dead | 🟠 | ✅ Stage 1 |
+| 3 | **Chicago95 hand-installed in `~/.local`** (outside Nix); `gtk.nix` selects `ClassicPlatinumStreamlined` | 🟠 | → Stage 4 |
+| 4 | Three competing ssh-agents | 🟠 | ✅ Stage 0 |
+| 5 | Dead code (waybar/wofi, vendored dev-flake) | 🟡 | ✅ Stage 0 |
+| 6 | Quickshell `settings.json` upstream placeholders | 🟡 | parked → Stage 5 |
+| 7 | No volume/brightness/media keybinds | 🟡 | ✅ Stage 0 |
+| 8 | No Nix GC/optimise; `noto-cjk` only transitive; phantom Terminus | 🟡 | ✅ Stage 0 |
+| 9 | Outputs hardcoded in `sway-config` (no docking/hotplug) | 🟢 | → Stage 2 (kanshi) |
 
-| # | Finding | Severity | Fix stage |
-|---|---------|----------|-----------|
-| 1 | **No disk encryption** — root + swap are plaintext on a laptop (theft = full data exposure; secrets can leak to swap) | 🔴 High | Security track |
-| 2 | **Theming fragmented across ~6 disagreeing sources**; `theme.nix` is ~90% dead (only `kitty.nix` reads it, and ignores even its font settings) | 🟠 | Stage 1 |
-| 3 | **Chicago95 installed by hand in `~/.local` / `~/.icons`** (outside Nix) → non-reproducible; `gtk.nix` actually selects `ClassicPlatinumStreamlined`, not Chicago95 | 🟠 | Stage 2 |
-| 4 | **Three competing ssh-agents** — `programs.ssh.startAgent` + `gnome-keyring` `"ssh"` component + a manual `eval $(ssh-agent)` in `zsh.nix` | 🟠 | Stage 0 |
-| 5 | **Dead code**: disabled `home/programs/waybar/` + `wofi/`; unused vendored dev-flake in `quickshell/config/` (`flake.nix`/`flake.lock`/`package.nix`); `assets/unused-wallpapers/` (~20 MB) | 🟡 | Stage 0 |
-| 6 | **Quickshell `settings.json` upstream placeholders** (`/home/username/...`, `"CPU Name"`, `"Linux Distro"`) surface in the Start menu | 🟡 | Stage 0 |
-| 7 | **No volume/brightness/media keybinds** in `sway-config`, despite `brightnessctl` installed + README TODO | 🟡 | Stage 0 |
-| 8 | **No Nix GC / store-optimise**; `noto-fonts-cjk` only present transitively (fcitx5 Chinese input configured); `Terminus` referenced in `theme.nix` but never installed | 🟡 | Stage 0 |
-| 9 | **Outputs hardcoded** by name/position in `sway-config` (README "fix displays" TODO) — no docking/hotplug handling | 🟢 | Stage 4 |
-
-Already good (keep): modular layout; sops-nix with **age/X25519 derived from the ed25519 host key** (modern, not RSA); ed25519 GitHub key with `identitiesOnly`; firewall on; swayidle + lid-close lock; and — crucially — the Quickshell shell already renders Win95-style 3D-beveled chrome (see below).
+Already good (keep): modular layout; sops-nix with age/X25519 (not RSA); ed25519 GitHub key with `identitiesOnly`; firewall on; swayidle + lid-close lock; the Quickshell shell already renders Win95-style 3D-beveled chrome.
 
 ---
 
-## 2. Target architecture
+## 2. Work/personal separation — design
+
+**Goal:** a dedicated **non-admin `work` user** beside personal, each with its own sway session, switched at login (one at a time). ~80% shared config; credentials/secrets/keyring/git/browser fully separate.
+
+**The boundary (honest):** on one machine, root — and anyone with `sudo` — can read any user's secrets; sops/age controls *who holds keys* + file perms, not root. With **personal = admin / work = non-admin**, work genuinely can't reach personal; personal can sudo-read work (fine — same human, personal is the trusted primary). Wayland adds a *real* GUI boundary: each user runs its **own compositor** under a `0700` runtime dir, so neither sees the other's screen/input/clipboard/audio/keyring. Residual limits: **shared kernel** (→ that's the optional microVM's job) and **data-at-rest** (→ LUKS).
+
+**Structure** (home-manager as a NixOS module — atomic rebuilds; no heavyweight framework):
+```
+flake.nix                 # users.{kuehlein,work}; home-manager.users.* ; useGlobalPkgs+useUserPackages
+home/
+  common.nix              # shared ~80%: sway+services, kitty, zsh, git(no identity), fonts, theme, quickshell
+  personal.nix            # imports ./common.nix + personal identity + personal-only (feature toggle)
+  work.nix                # imports ./common.nix + work identity + work-only (feature toggle)
+```
+Rules: `personal.nix`/`work.nix` import `common.nix`, **never each other**; per-user identity (git email, ssh key, secret paths) passed in as args; work-only/personal-only bits behind a toggle; shared user-facing packages in `common.nix`'s `home.packages` (not `systemPackages`, which would leak to all users).
+
+**Per-user secrets** (migrate off the single host key):
+- Each user gets its **own age key** (from their ssh key via `ssh-to-age`, or a dedicated `age-keygen`).
+- Split `secrets.yaml` → `common.yaml` (host + personal recipients) / `personal.yaml` (personal only) / `work.yaml` (**work only**), via per-recipient `creation_rules` in `.sops.yaml`. (Gotcha: keys under one `age:` = OR = what we want; separate key_groups = Shamir AND; never prefix `age:` with `-`.)
+- Each user's private secrets decrypt via the **home-manager sops module** with *their own* key into `/run/user/$UID` (0700) — true per-user crypto isolation. System module + host key only for common secrets (wifi). `sops updatekeys` after re-keying. Update `docs/SECRETS.md`.
+
+**Keyring / git / session:** gnome-keyring, ssh-agent, and browser profiles are already per-user; each unlocks with its own login password (`enableGnomeKeyring` on the DM's PAM service). Git identity is per-user (`programs.git.settings.user.*` per home config). Switch users by **logging out/in** (clean on Wayland); **greetd + ReGreet** gives a user picker and doubles as the Chicago95-themeable greeter.
+
+**Sandboxing:** baseline = separate user + LUKS. **Flatpak** (`services.flatpak`) sandboxes a specific semi-trusted work app — SwayFX supports the Wayland `security-context` protocol that makes the sandbox real. **microVM** (`microvm.nix`) stays documented-but-unbuilt for the rare untrusted-code case, run headless.
+
+---
+
+## 3. Chicago95 — target architecture
 
 ### Single source of truth
-Rebuild `theme.nix` into a **real, consumed token module** with Win95-named tokens, and wire *every* surface to it (research recommends a hand-rolled module over Stylix here, because Win95's named 3D-bevel palette doesn't map onto Stylix's base16 *semantic* roles):
-
+`theme.nix` is the consumed token module (hand-rolled, not Stylix — Win95's named 3D-bevel palette doesn't map onto base16). Consumers:
 ```
-theme.nix (Win95 tokens)  ─┬─→ sway client.* colors + font        (modules/programs/sway-config, templated)
-  buttonFace    #c0c0c0    ├─→ quickshell Config.qml palette       (add a "chicago95" theme entry)
+theme.nix (Win95 tokens)  ─┬─→ sway colors/font/gaps/borders   (home-manager wayland.windowManager.sway, from Stage 2)
+  buttonFace    #c0c0c0    ├─→ quickshell Config.qml palette    (add a "chicago95" theme entry)
   buttonHilight #ffffff    ├─→ kitty / foot colors
-  buttonLight   #dfdfdf    ├─→ waybar-or-swaync CSS                (bevels via border-color + box-shadow)
   buttonShadow  #808080    ├─→ gtk theme/icon/cursor + dconf
   buttonDkShadow#000000    ├─→ regreet login CSS
   titleActive   #000080    └─→ swaybg desktop color
   desktopTeal   #008080
 ```
 
-### Package map (lean; mostly already in nixpkgs)
+### Package map
 | Surface | Choice | Notes |
 |---------|--------|-------|
-| GTK theme + icons | **`pkgs.chicago95`** (in nixpkgs, v3.0.1) | Installs GTK2/3/4 theme + Chicago95 icons + SDDM theme + VGA fonts. **Does NOT** install cursors, sounds, Plymouth, wallpapers, `-tux` icons — pull those from source via `fetchFromGitHub`. |
-| GTK under Wayland | `gtk.*` + `dconf.settings."org/gnome/desktop/interface"` + `home.pointerCursor` | Wayland GTK reads gsettings/dconf, **not** `GTK_THEME`. |
-| GTK4 / libadwaita | `@import` Chicago95's `gtk-4.0/gtk.css` into `~/.config/gtk-4.0/gtk.css` | libadwaita apps resist theming by design — accept 1–2 imperfect apps; minimize libadwaita apps. |
-| Qt apps | built-in **`qt.style.name = "windows"`** (QWindowsStyle) + `qt6ct` palette | The real Win9x bevel look, zero extra packages. No Kvantum needed. |
-| UI font | **W95FA** (OFL, scalable TTF — package it) | HiDPI-safe revival of MS Sans Serif. (You run 1920×1080 @ 1× so bitmaps would also work, but W95FA is future-proof.) |
-| Terminal font | Chicago95's **Less/More Perfect DOS VGA** | Bundled with the chicago95 pkg's fonts. |
-| Cursor | **Chicago95 Standard Cursors** (from source) | XCursor; Sway `seat * xcursor_theme`. |
-| Panel / Start menu / launcher | **keep Quickshell** (vendored linux-retroism) | Already draws 3D bevels (`NewBorder.qml`). Add a `"chicago95"` palette entry + swap fonts — this is the hardest-to-fake part and it's already done. |
-| Window chrome | Sway `client.focused #000080 #c0c0c0 #ffffff …`, thin border, left title | Decision: tiling-native. No buttons; no gradient (moot — authentic Win95 title bars are **solid** navy). |
-| Compositor effects | **SwayFX: disable** shadows/blur/corner_radius/dim | Flat look; nothing in SwayFX helps Win95. |
-| Notifications | **swaync** (GTK CSS → beveled Win95 dialog) | Replaces `mako` for the title-bar-dialog look. |
-| Login | **greetd + regreet** (GTK; reuses the Chicago95 theme) | Replaces `ly`. Alternative: Chicago95's turnkey SDDM theme (heavier). |
-| Boot splash | `boot.plymouth.theme = "Chicago95"` (theme pkg from source) | — |
-| Desktop bg | `swaybg -c 008080` (teal) or a Chicago95 pattern | — |
+| GTK theme + icons | **`pkgs.chicago95`** (nixpkgs v3.0.1) | Ships GTK2/3/4 + icons + SDDM + VGA fonts. NOT cursors/sounds/plymouth/wallpapers — pull from source via `fetchFromGitHub`. |
+| GTK under Wayland | `gtk.*` + `dconf` + `home.pointerCursor` | Wayland GTK reads gsettings/dconf, not `GTK_THEME`. |
+| GTK4 / libadwaita | `@import` Chicago95 `gtk-4.0/gtk.css` | libadwaita resists theming — accept 1–2 imperfect apps. |
+| Qt apps | built-in **`qt.style.name = "windows"`** + `qt6ct` palette | Real Win9x bevels, no Kvantum. |
+| UI font | **W95FA** (OFL TTF — package it) | HiDPI-safe MS Sans Serif revival. |
+| Terminal font | Chicago95 **Less/More Perfect DOS VGA** | |
+| Cursor | **Chicago95 Standard Cursors** (from source) | |
+| Panel / Start menu | **keep Quickshell** (vendored linux-retroism) | Already draws 3D bevels; add a `"chicago95"` palette entry + fonts. |
+| Window chrome | sway `client.focused #000080 #c0c0c0 #ffffff …`, thin border | Tiling-native; solid navy (no gradient — authentic). |
+| Compositor fx | **SwayFX: disable** shadows/blur/corner_radius/dim | Flat Win95 look. |
+| Notifications | **swaync** (GTK CSS → beveled dialog) | |
+| Login | **greetd + ReGreet** | Set up in Stage 3; themed here. |
+| Boot splash | `boot.plymouth.theme = "Chicago95"` (from source) | |
 
-### Settled Wayland constraints (by the tiling-native decision)
-- ❌ No window min/max/close buttons (Sway draws none) — fine, we're tiling; "minimize" = scratchpad/taskbar.
-- ❌ No title-bar gradient — **non-issue**: authentic Win95 default title bar is solid `#000080` (verified in Chicago95's `xfwm4/themerc`).
-- ⚠️ CSD/libadwaita apps keep their own chrome — mitigated, not eliminated.
+**Palette (verified from Chicago95 `gtk-3.0/gtk.css`):** `buttonFace #c0c0c0` · `buttonHilight #ffffff` · `buttonLight #dfdfdf` · `buttonShadow #808080` · `buttonDkShadow #000000` · `windowText #000000` · `window #ffffff` · `activeTitle #000080` · `titleText #ffffff` · `inactiveTitle #808080` · `tooltip #ffffe1` · `desktop #008080`. Bevel: raised = `border-color: light dark dark light` + `box-shadow: inset 1px 1px #fff, inset -1px -1px #000`; sunken = inverse. (Quickshell's `NewBorder.qml` already does this.)
 
-### Win95 palette reference (verified from Chicago95 `gtk-3.0/gtk.css`)
-`buttonFace #c0c0c0` · `buttonHilight #ffffff` · `buttonLight #dfdfdf` · `buttonShadow #808080` · `buttonDkShadow #000000` · `windowText #000000` · `window/base #ffffff` · `grayText #808080` · `activeTitle #000080` · `titleText #ffffff` · `inactiveTitle #808080` · `tooltip #ffffe1` · `desktop #008080`.
-**Bevel technique:** raised = `border-color: light dark dark light` + `box-shadow: inset 1px 1px #ffffff, inset -1px -1px #000000`; sunken = inverse. (Quickshell's `NewBorder.qml` already does exactly this.)
+**Settled Wayland constraints:** no window buttons (tiling; "minimize" = scratchpad); no title-bar gradient (moot — Win95 default is solid navy); CSD/libadwaita apps keep their own chrome (mitigated).
 
 ---
 
-## 3. Staged migration plan
+## 4. Sway + home-manager sophistication (curated — no bloat)
 
-Each stage ends with a working, bootable system. **Validate without activating** (agents, and you before `switch`):
-`nixos-rebuild dry-build --flake /etc/nixos#t490` (fast) → `nixos-rebuild build --flake /etc/nixos#t490` (full). Apply with `sudo nixos-rebuild switch …`. Revert = `git revert` / previous generation in the boot menu.
-
-### Stage 0 — Hygiene & ergonomics (no visual change)
-- [ ] Delete dead `home/programs/waybar/` and `home/programs/wofi/`.
-- [ ] Delete unused vendored dev-flake: `home/programs/quickshell/config/{flake.nix,flake.lock,package.nix}` (confirm nothing references them — the shell runs via `qs` from `pkgs.quickshell`).
-- [ ] Delete `assets/unused-wallpapers/` (~20 MB) and `assets/sun.jpg` if unused.
-- [ ] Fill Quickshell `settings.json` placeholders with real values (profile image path, system details) or blank them.
-- [ ] **Collapse the three ssh-agents to one**: drop the manual `eval $(ssh-agent)`/`ssh-add` block in `zsh.nix`; drop `"ssh"` from `gnome-keyring.components` (keep `"secrets"`); rely on `programs.ssh.startAgent` (or home-manager's `services.ssh-agent` + `matchBlocks.*.addKeysToAgent = true`).
-- [ ] Add Nix hygiene: `nix.gc.automatic` + `nix.gc.options = "--delete-older-than 30d"` + `nix.settings.auto-optimise-store = true`.
-- [ ] Declare fonts explicitly: `noto-fonts-cjk-sans` (for fcitx5 Chinese), and either install `Terminus` or drop its reference from `theme.nix`.
-- [ ] Add keybinds to `sway-config`: volume (`XF86AudioRaiseVolume`/`Lower`/`Mute` via `wpctl`/`pactl`), brightness (`XF86MonBrightnessUp`/`Down` via `brightnessctl`), media play/pause.
-
-### Stage 1 — Theme-token unification (still retroism-colored)
-- [ ] Rebuild `theme.nix` into the real token module (named tokens + fonts + cursor).
-- [ ] Route `sway-config` (templated via Nix), `quickshell/Config.qml`, `kitty.nix`, and `gtk.nix` through those tokens. No look change yet — this de-risks the re-skin into a one-file flip.
-
-### Stage 2 — Package Chicago95 reproducibly
-- [ ] Add `pkgs.chicago95` for GTK theme + icons; reference via `gtk.theme.package`/`gtk.iconTheme.package`.
-- [ ] Package the omitted pieces from source (`fetchFromGitHub grassmunk/Chicago95`): cursors, sounds, wallpapers, Plymouth theme.
-- [ ] Package **W95FA** (OFL TTF) as a font derivation; add to `fonts.packages`.
-- [ ] Remove the hand-installed `~/.local/share/themes`, `~/.icons/*` once Nix provides them.
-
-### Stage 3 — Flip to Chicago95 (the "becomes Win95" moment)
-- [ ] Swap `theme.nix` token *values* → Win95 palette; set UI font to W95FA; desktop → teal `#008080`.
-- [ ] Add a `"chicago95"` palette entry to Quickshell `Config.qml`; set it as `currentTheme`; swap Charcoal/Monaco → W95FA/DOS VGA.
-- [ ] `gtk.theme.name = "Chicago95"`; `qt.style.name = "windows"` + qt6ct palette; GTK4 `@import`.
-- [ ] Sway `client.focused`/`unfocused` → Win95 colors; disable SwayFX effects.
-
-### Stage 4 — Polish
-- [ ] `greetd` + `regreet` login themed to match (replaces `ly`).
-- [ ] `boot.plymouth` Chicago95 boot splash.
-- [ ] `swaync` beveled dialog notifications; themed `swaylock`; terminal palette; optional Win95 startup sound.
-- [ ] `kanshi` for display docking/hotplug (fixes the hardcoded-outputs TODO).
-- [ ] Optional: swap kitty → `foot` (leaner, Wayland-native).
+Each earns its place; folded into Stage 2:
+- **sway:** resize **mode**; the **scratchpad** (the tiling "minimize", ideal for Win95); **`for_window`** float rules (dialogs); **`bindgesture`** (touchpad workspace swipes).
+- **home-manager user services:** `services.kanshi` (display docking — fixes finding #9), `services.swayidle` + `services.swaync` (vs raw `exec`), `home.pointerCursor` + the `qt` module (both needed for Chicago95).
 
 ---
 
-## 4. Security track (parallel; mostly owner-run)
+## 5. Staged plan
 
-### The post-quantum / RSA context (why there's no emergency)
-The Dec 2 2026 joint ONCD/NSA/CISA statement says recent AI-cryptanalysis advances *"do not present an immediate and widespread threat"*; it names **no broken algorithm** (RSA/ECDSA/Ed25519/X25519 are **not** named as broken) and references existing timelines (NIST IR 8547: deprecate after 2030 / disallow after 2035; EO 14412). The actual findings concern **post-quantum candidates** (HAWK) and lattice math, not a classical RSA/ECC break. **This config is already well-positioned:** ed25519 SSH keys, age/X25519 secrets, and current OpenSSH's PQ-hybrid session KEX (`mlkem768x25519`) by default. Nothing urgent here.
+Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/nixos#t490` → `build`. Apply: `sudo nixos-rebuild switch …`. Revert: `git revert` / boot-menu generation.
 
-- **Optional** (HNDL hedge for long-lived secrets only): migrate sops to the **age PQ-hybrid recipient** (`age1pq…`, X25519+ML-KEM-768). Belt-and-suspenders (safe if either half holds); not turnkey; skip for a personal laptop unless a secret must stay confidential for years.
-
-### Disk encryption — LUKS2 via backup + reinstall (owner-run)
-**This machine:** `nvme0n1` 476.9 GB SSD — `p1` ext4 (root + `/nix/store`, 184 GB used), `p2` 7.5 GB swap, `p3` 487 MB ESP. TRIM-capable. All plaintext today.
-
-> ⚠️ **CRITICAL — back up `/etc/ssh/ssh_host_ed25519_key` (and `.pub`).** The sops age key is *derived from it*. Lose it and **every secret in `secrets/secrets.yaml` becomes permanently undecryptable.**
-
-**Recommended sequence:** do Stages 0–4 in the repo first, commit & push, *then* do this reinstall onto the finished flake (the reinstall doubles as deploying the final config).
-
-1. **Back up** (root fs holds everything; `/nix/store` is reproducible — skip it):
-   - `/home/kuehlein` (check size: `du -sh /home/kuehlein`), `/etc/nixos` (already in git + pushed), and **`/etc/ssh/ssh_host_ed25519_key{,.pub}`** to external/offline media. Verify the backup before wiping.
-2. **Boot the NixOS installer** USB.
-3. **Repartition** `nvme0n1` (GPT): ESP ~1 GB (FAT32) + one big partition for LUKS.
-4. **LUKS2** (defaults are correct — AES-256-XTS + Argon2id): `cryptsetup luksFormat --type luks2 /dev/nvme0n1p2` → strong diceware passphrase → `cryptsetup open … cryptroot` → `mkfs.ext4 /dev/mapper/cryptroot`.
-5. **Encrypted swap**: since you *suspend* (not hibernate), use random-key encrypted swap (`swapDevices = [{ device=…; randomEncryption.enable = true; }]`) — simplest and safe.
-6. **Restore** `/home` and the SSH host key; put this flake at `/etc/nixos`.
-7. **Config**: add `boot.initrd.luks.devices."cryptroot".device = "/dev/disk/by-uuid/<LUKS-UUID>";` (optionally `allow-discards` for SSD TRIM — minor info-leak tradeoff). Regenerate `hardware-configuration.nix` so `fileSystems` point at `/dev/mapper/cryptroot`.
-8. `nixos-install --flake /etc/nixos#t490` → reboot → unlock with passphrase.
-9. **Optional** TPM2+PIN auto-unlock (`systemd-cryptenroll --tpm2-device=auto --tpm2-with-pin=yes`, needs `boot.initrd.systemd.enable = true`). TPM-*only* is weaker against theft — only do it *with* a PIN, or skip and keep the passphrase.
+- **Stage 0 — Hygiene, ergonomics, lean hardening.** ✅ committed `908db36`
+- **Stage 1 — Theme → `theme.nix` single source.** ✅ committed `276b31b`
+- **Stage 2 — Desktop → home-manager + sway sophistication** (single-user `kuehlein` first; the "B" migration):
+  - [ ] Move sway into `wayland.windowManager.sway` (in `home/`, soon `common.nix`), `package = null` (NixOS `programs.sway` keeps providing swayfx + session wiring); drop the `environment.etc."sway/config"` write.
+  - [ ] Themed/structural bits in `config` (from `theme.nix`); keybinds/behavior/swayfx-fx in `extraConfig`. **Preserve the look** (validate no-visual-change).
+  - [ ] HM user services: `services.swayidle`, `services.kanshi` (outputs); `home.pointerCursor`; `qt` module.
+  - [ ] sway features: resize mode, scratchpad, `for_window` float rules, `bindgesture`.
+- **Stage 3 — Multi-user + per-user secrets:**
+  - [ ] `home/{common,personal,work}.nix`; wire `home-manager.users.{kuehlein,work}`; `useGlobalPkgs`+`useUserPackages`.
+  - [ ] Add non-admin `work` user (not in `wheel`); personal stays admin.
+  - [ ] Per-user age keys; split `secrets.yaml` → common/personal/work with per-recipient rules; move private secrets to each user's HM sops module; update `docs/SECRETS.md`.
+  - [ ] Per-user git identity; `greetd` + ReGreet picker; optional subtle work accent; `services.flatpak`.
+- **Stage 4 — Package Chicago95 reproducibly:** `pkgs.chicago95` + from-source (cursors/sounds/wallpapers/plymouth) + W95FA; remove the `~/.local` hand-installs.
+- **Stage 5 — Flip to Chicago95:** swap `theme.nix` values → Win95 palette; W95FA; teal desktop; Quickshell `"chicago95"` theme; `gtk.theme.name`; `qt.style="windows"`; disable SwayFX fx. Applies to both users via `common.nix`; work can get a tinted accent. Fix the Quickshell placeholders here.
+- **Stage 6 — Polish:** Plymouth boot splash; swaync beveled dialogs; themed swaylock; terminal palette; optional startup sound. (ReGreet themed here; set up in Stage 3.)
+- **🔒 Security capstone — LUKS backup+reinstall** (before any real client data lands).
 
 ---
 
-## 5. Adversarial risk register
+## 6. Security track
+
+**Post-quantum / RSA context (no emergency):** the Dec 2 2026 joint ONCD/NSA/CISA statement says recent AI-cryptanalysis advances *"do not present an immediate and widespread threat"*, names **no broken algorithm**, and points to existing timelines (NIST IR 8547; EO 14412). Findings concern PQC candidates (HAWK) + lattice math, not a classical RSA/ECC break. This config is well-positioned (ed25519, age/X25519, OpenSSH PQ-hybrid KEX by default). Optional HNDL hedge for long-lived secrets: age PQ-hybrid recipient (`age1pq…`); skip unless a secret must stay confidential for years.
+
+**Per-user secrets:** see §2 — migrate the single host-key model to per-user age keys so work/personal ciphertext is mutually opaque in git and on disk.
+
+**Disk encryption — LUKS2 via backup + reinstall (owner-run).** Now doubly motivated (NDA/client-data at rest). Machine: `nvme0n1` 476.9 GB SSD — `p1` ext4 (root + `/nix/store`, 184 GB used), `p2` 7.5 GB swap, `p3` 487 MB ESP; TRIM-capable; all plaintext.
+
+> ⚠️ **Back up `/etc/ssh/ssh_host_ed25519_key{,.pub}` before wiping.** The current sops age key derives from it; lose it and existing secrets are unrecoverable. (After the per-user-keys migration in Stage 3, also back up each user's `~/.config/sops/age/keys.txt`.)
+
+Sequence (after the repo stages, so the reinstall deploys the finished flake):
+1. Back up `/home/*` + `/etc/nixos` (in git) + the ssh host key + per-user age keys. Verify before wiping.
+2. Boot the NixOS installer. Repartition GPT: ESP ~1 GB + one LUKS partition.
+3. `cryptsetup luksFormat --type luks2 /dev/nvme0n1p2` (defaults are correct) → open `cryptroot` → `mkfs.ext4`.
+4. Random-key encrypted swap (`swapDevices[].randomEncryption.enable = true`) — you suspend, not hibernate.
+5. Restore `/home` + host key; flake at `/etc/nixos`; add `boot.initrd.luks.devices."cryptroot"`; regenerate `hardware-configuration.nix`.
+6. `nixos-install --flake /etc/nixos#t490`; reboot; unlock.
+7. Optional TPM2+**PIN** unlock (`systemd-cryptenroll`, needs `boot.initrd.systemd.enable`). TPM-only is weaker vs theft — PIN or skip.
+
+---
+
+## 7. Adversarial risk register
 
 | Risk | Likelihood | Mitigation |
 |------|-----------|------------|
-| libadwaita apps render wrong | High | Minimize libadwaita apps; apply Chicago95 GTK4 sheet; accept a couple imperfect. Upstream-by-design, not fixable. |
-| Re-skin sprawls into a huge multi-file diff | Med | Stages 1–2 force it into a single token flip (Stage 3). |
-| In-place LUKS conversion corrupts disk | — | Not doing in-place; backup + reinstall (clean on NixOS). |
-| **Lose the ssh host key → secrets unrecoverable** | Med | Back it up first (flagged above); verify backup before wipe. |
-| TPM-only unlock weak vs theft | Med | PIN required, or skip TPM. |
-| Quickshell is vendored upstream; our edits collide with updates | Low | Keep the Chicago95 palette in a clearly-marked local override; minimal diffs. |
-| Breaking change from stale `home-manager` input (locked ~2.5 mo behind nixpkgs) | Low | `nix flake update` + `dry-build` before `switch`. |
+| **Admin can read the other user's secrets** | By design | Accepted: personal=admin, work=non-admin. Mutual opacity would need a separate admin account. |
+| sway→HM migration breaks the session (NixOS↔HM coupling) | Med | `package = null`, keep NixOS `programs.sway.enable`; validate `~/.config/sway/config` + dry-build before switch. |
+| Per-user secrets migration locks you out | Med | Keep host-key path working until per-user keys verified; `sops updatekeys`; back up each `keys.txt`. |
+| libadwaita apps render wrong | High | Minimize them; Chicago95 GTK4 sheet; accept a couple. |
+| Lose the ssh host key / age keys → secrets unrecoverable | Med | Back up before any wipe; verify. |
+| TPM-only unlock weak vs theft | Med | PIN, or skip. |
+| Quickshell vendored upstream; edits collide | Low | Keep the Chicago95 palette a clearly-marked local override. |
+| Stale `home-manager` input vs nixpkgs | Low | `nix flake update` + `dry-build` before `switch`. |
 
 ---
 
 ## Sources
-- CISA/ONCD/NSA joint statement (Dec 2 2026): https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities
-- NIST IR 8547 (final): https://www.encryptionconsulting.com/nist-ir-8547-final-pqc-transition/
-- OpenSSH post-quantum: https://www.openssh.com/pq.html
-- Chicago95: https://github.com/grassmunk/Chicago95 · nixpkgs pkg: https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/ch/chicago95/package.nix
-- SwayFX: https://github.com/wlrfx/swayfx · ReGreet: https://github.com/rharish101/ReGreet
-- age (PQ recipient): https://github.com/FiloSottile/age · LUKS: https://wiki.archlinux.org/title/Dm-crypt/Device_Encryption
-- Prior art (Win95 on NixOS): https://git.alovely.space/peritia/NixOS-95
+- Isolation / Wayland security model: niri Security Model https://niri-wm.github.io/niri/Security-Model.html · microvm.nix https://github.com/astro/microvm.nix · NixOS containers https://wiki.nixos.org/wiki/NixOS_Containers · Flatpak Wayland security-context https://www.phoronix.com/news/Flatpak-Wayland-Security-Ctx
+- Multi-user home-manager: https://nix-community.github.io/home-manager/installation/nixos.html · strategy https://discourse.nixos.org/t/strategy-to-use-same-config-at-work-and-home/34317 · EmergentMind/nix-config https://github.com/EmergentMind/nix-config
+- Per-user sops-nix: https://github.com/Mic92/sops-nix · https://michael.stapelberg.ch/posts/2025-08-24-secret-management-with-sops-nix/ · greetd/ReGreet https://wiki.nixos.org/wiki/Greetd
+- PQ/crypto: CISA joint statement https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities · NIST IR 8547 https://www.encryptionconsulting.com/nist-ir-8547-final-pqc-transition/ · OpenSSH PQ https://www.openssh.com/pq.html
+- Chicago95 https://github.com/grassmunk/Chicago95 · nixpkgs pkg https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/ch/chicago95/package.nix · SwayFX https://github.com/wlrfx/swayfx · LUKS https://wiki.archlinux.org/title/Dm-crypt/Device_Encryption · prior art https://git.alovely.space/peritia/NixOS-95
