@@ -1,6 +1,6 @@
 # Roadmap: cleanup, security, work/personal separation, and Chicago95
 
-*Status: Stages 0–1 done; restructure (2–3) next. Last updated 2026-12-04.*
+*Status: Stages 0–3 done; Chicago95 (4–6) next. Last updated 2026-12-04.*
 
 Five intertwined efforts, staged so **every stage builds, boots, and is independently revertible**:
 
@@ -100,7 +100,7 @@ theme.nix (Win95 tokens)  ─┬─→ sway colors/font/gaps/borders   (home-man
 | Window chrome | sway `client.focused #000080 #c0c0c0 #ffffff …`, thin border | Tiling-native; solid navy (no gradient — authentic). |
 | Compositor fx | **SwayFX: disable** shadows/blur/corner_radius/dim | Flat Win95 look. |
 | Notifications | **swaync** (GTK CSS → beveled dialog) | |
-| Login | **greetd + ReGreet** | Set up in Stage 3; themed here. |
+| Login | **greetd + ReGreet** | Set up + themed in Stage 6 (currently `ly`). |
 | Boot splash | `boot.plymouth.theme = "Chicago95"` (from source) | |
 
 **Palette (verified from Chicago95 `gtk-3.0/gtk.css`):** `buttonFace #c0c0c0` · `buttonHilight #ffffff` · `buttonLight #dfdfdf` · `buttonShadow #808080` · `buttonDkShadow #000000` · `windowText #000000` · `window #ffffff` · `activeTitle #000080` · `titleText #ffffff` · `inactiveTitle #808080` · `tooltip #ffffe1` · `desktop #008080`. Bevel: raised = `border-color: light dark dark light` + `box-shadow: inset 1px 1px #fff, inset -1px -1px #000`; sunken = inverse. (Quickshell's `NewBorder.qml` already does this.)
@@ -129,14 +129,14 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
   - [x] 2b: sway features — **direct resize keys `Super+Ctrl+hjkl`** (`ce549d6`, replaced the undiscoverable mode), scratchpad (kept; real taskbar-minimize deferred to Chicago95), `for_window` float rules, `bindgesture` swipes.
   - [ ] Deferred to the Chicago95 stage: `home.pointerCursor` + `qt` module (needed for the re-skin).
   - [ ] Small pending: Brave "continue where you left off" (session stopgap); full exact-restore = hibernate at the LUKS capstone.
-- **Stage 3 — Multi-user + per-user secrets:**
-  - [ ] `home/{common,personal,work}.nix`; wire `home-manager.users.{kuehlein,work}`; `useGlobalPkgs`+`useUserPackages`.
-  - [ ] Add non-admin `work` user (not in `wheel`); personal stays admin.
-  - [ ] Per-user age keys; split `secrets.yaml` → common/personal/work with per-recipient rules; move private secrets to each user's HM sops module; update `docs/SECRETS.md`.
-  - [ ] Per-user git identity; `greetd` + ReGreet picker; optional subtle work accent; `services.flatpak`.
+- **Stage 3 — Multi-user + per-user secrets** ✅ live-validated:
+  - [x] 3a (`84af2a9`): home split → `common.nix` + `personal.nix` (byte-identical for kuehlein; `useGlobalPkgs`+`useUserPackages` already set).
+  - [x] 3b (`e7fa489`): parameterized per-contract users in `modules/system/contracts.nix`; seeded non-admin `work` (no `wheel`); personal stays admin; per-user git identity via `home/{personal,work}.nix`.
+  - [x] 3c (`2395d96`): per-user age keys (kuehlein + work) + `.sops.yaml` rules (`secrets.yaml`→host, `personal.yaml`→kuehlein, `work.yaml`→work); `docs/SECRETS.md` documents the model. **`secrets.yaml` left on the host key** (not split/re-keyed → zero risk to the GitHub key). No per-user secret deployed yet — lighting one up is a documented ~5-min job (user-key/HM vs host-key/system), deferred so we don't build empty pipelines or risk `switch`.
+  - [ ] Moved out of Stage 3: **greetd + ReGreet** login picker + themed login → **Stage 6** (cosmetic; `ly` already picks a user by name). `services.flatpak` (tier-3 sandboxed apps) → optional, only if a contract needs it. Subtle work-session accent → fold into Chicago95 (Stage 5) if wanted.
 - **Stage 4 — Package Chicago95 reproducibly:** `pkgs.chicago95` + from-source (cursors/sounds/wallpapers/plymouth) + W95FA; remove the `~/.local` hand-installs.
 - **Stage 5 — Flip to Chicago95:** swap `theme.nix` values → Win95 palette; W95FA; teal desktop; Quickshell `"chicago95"` theme; `gtk.theme.name`; `qt.style="windows"`; disable SwayFX fx. Applies to both users via `common.nix`; work can get a tinted accent. Fix the Quickshell placeholders here.
-- **Stage 6 — Polish:** Plymouth boot splash; swaync beveled dialogs; themed swaylock; terminal palette; optional startup sound. (ReGreet themed here; set up in Stage 3.)
+- **Stage 6 — Polish:** Plymouth boot splash; swaync beveled dialogs; themed swaylock; terminal palette; optional startup sound. **greetd + ReGreet** login picker, set up + themed here (replaces `ly`).
 - **🔒 Security capstone — LUKS backup+reinstall** (before any real client data lands).
 
 ---
