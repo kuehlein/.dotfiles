@@ -174,20 +174,16 @@ bindsym $mod+a focus parent
 
 
 # ===================== RESIZE / SCRATCHPAD / RULES / GESTURES ====
-# Resize mode: $mod+r, then hjkl / arrows; Enter or Escape to leave.
-mode "resize" {
-  bindsym $left resize shrink width 10px
-  bindsym $down resize grow height 10px
-  bindsym $up resize shrink height 10px
-  bindsym $right resize grow width 10px
-  bindsym Left resize shrink width 10px
-  bindsym Down resize grow height 10px
-  bindsym Up resize shrink height 10px
-  bindsym Right resize grow width 10px
-  bindsym Return mode "default"
-  bindsym Escape mode "default"
-}
-bindsym $mod+r mode "resize"
+# Resize the focused window directly: Super+Ctrl+h/j/k/l (or arrows). Needs a
+# tiled neighbour to visibly move against; resizes a floating window directly.
+bindsym $mod+Ctrl+$left resize shrink width 10px
+bindsym $mod+Ctrl+$right resize grow width 10px
+bindsym $mod+Ctrl+$up resize shrink height 10px
+bindsym $mod+Ctrl+$down resize grow height 10px
+bindsym $mod+Ctrl+Left resize shrink width 10px
+bindsym $mod+Ctrl+Right resize grow width 10px
+bindsym $mod+Ctrl+Up resize shrink height 10px
+bindsym $mod+Ctrl+Down resize grow height 10px
 
 # Scratchpad — the tiling "minimize": stash a window, then summon it back.
 bindsym $mod+Shift+minus move scratchpad
