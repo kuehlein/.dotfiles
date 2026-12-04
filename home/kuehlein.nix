@@ -7,6 +7,7 @@
     ./programs/kitty.nix
     ./programs/quickshell
     ./programs/presenterm.nix
+    ./programs/sway.nix
     ./programs/zsh.nix
   ];
 
