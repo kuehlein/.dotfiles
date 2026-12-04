@@ -9,10 +9,7 @@
         "gh:"
         "github:"
       ];
-      user = {
-        email = "30834677+kuehlein@users.noreply.github.com";
-        name = "Kyle Uehlein";
-      };
+      # user.name / user.email are per-user — set in personal.nix / work.nix.
     };
   };
 

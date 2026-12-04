@@ -63,7 +63,7 @@
               useGlobalPkgs = true;
               useUserPackages = true;
               users = {
-                kuehlein = import ./home/kuehlein.nix;
+                kuehlein = import ./home/personal.nix;
               };
             };
           }

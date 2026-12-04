@@ -1,3 +1,5 @@
+# Shared home-manager base — imported by every user profile (personal.nix,
+# work.nix). Keep this NEUTRAL: no per-user identity, secrets, or keys here.
 { ... }: {
   imports = [
     ./programs/browsers.nix
@@ -13,7 +15,6 @@
 
   home.stateVersion = "25.05";
 
-  # Environment variables
   home.sessionVariables = {
     EDITOR = "nvim";
   };
