@@ -1,106 +1,87 @@
-# Design tokens for the NixOS desktop environment
-# Based on linux-retroism by diinki
-# Source: https://github.com/diinki/linux-retroism
+# Design tokens — the SINGLE SOURCE OF TRUTH for the desktop's look.
+#
+# Consumed by:
+#   - modules/programs/sway.nix   (WM font, gaps, borders, window colors, shadows)
+#   - home/programs/kitty.nix     (terminal palette + padding)
+#
+# The Chicago95 re-skin (Stage 3) is a value swap *in this file*, not a hunt
+# across the repo. Based on linux-retroism by diinki
+# (https://github.com/diinki/linux-retroism).
 
 {
-  # Color Palette (Default Theme)
   colors = {
-    # Base colors
-    background = "101010";      # Dark background
-    foreground = "d8d8d8";      # Light gray text
-    surface = "141216";         # Surface color (window backgrounds)
+    # Base
+    background    = "101010"; # dark background
+    surface       = "141216"; # window / bar background
+    foreground    = "d8d8d8"; # primary text (focused windows)
+    foregroundDim = "d8cab8"; # dimmed text (inactive / unfocused windows)
 
-    # Primary accent
-    primary = "207874";         # Teal/cyan accent
-    cursor = "207874";          # Cursor color
+    # Accent
+    primary = "207874"; # teal accent
+    cursor  = "207874";
 
     # Selection
-    selection = "d8d8d8";       # Selection background (light gray)
-    selectionText = "207874";   # Selected text (teal)
+    selection     = "d8d8d8";
+    selectionText = "207874";
 
-    # Window borders (from sway config)
-    borderFocused = "d8d8d8";           # Focused window border (light gray)
-    borderFocusedInactive = "9b9b9b";   # Focused inactive (medium gray)
-    borderUnfocused = "9b9b9b";         # Unfocused windows (medium gray)
-    borderUrgent = "fca002";            # Urgent windows (orange)
-    borderPlaceholder = "bababa";       # Placeholder (lighter gray)
+    # Window borders (sway client.*)
+    borderFocused         = "d8d8d8";
+    borderFocusedInactive = "9b9b9b";
+    borderUnfocused       = "9b9b9b";
+    borderUrgent          = "fca002";
+    borderPlaceholder     = "bababa";
 
-    # Terminal colors (ANSI)
-    black = "9400ff";           # color0 - Purple
-    red = "ff0000";             # color1 - Bright red
-    green = "00ff5d";           # color2 - Bright green
-    yellow = "fce40f";          # color5 - Bright yellow
-    blue = "7b91fc";            # color4 - Light blue
-    magenta = "ff00ee";         # color7 - Bright magenta
-    cyan = "92fcfa";            # color8 - Cyan
-    white = "d3d3d3";           # color15 - Light gray
+    # Terminal ANSI palette (kitty)
+    black   = "9400ff";
+    red     = "ff0000";
+    green   = "00ff5d";
+    yellow  = "fce40f";
+    blue    = "7b91fc";
+    magenta = "ff00ee";
+    cyan    = "92fcfa";
+    white   = "d3d3d3";
+    purple  = "AC82E9";
+    violet  = "8F56E1";
 
-    # Additional accent colors
-    purple = "AC82E9";          # color3/11 - Purple accent
-    violet = "8F56E1";          # color6/14 - Violet
-
-    # Shadow
-    shadow = "000000";          # Shadow color
+    # SwayFX shadow
+    shadow = "000000";
   };
 
-  # Typography
   fonts = {
-    # Main UI font (classic bitmap fonts for retro look)
+    # WM / UI font. Reproduces the current `Maple Mono Regular 10` sway font.
     ui = {
-      family = "Terminus";      # Or "Tamzen", "Pixel Operator", etc.
+      family = "Maple Mono";
+      weight = "Regular";
       size = 10;
     };
 
-    # Monospace font
+    # Monospace / terminal family. NOTE: kitty currently sets size only (not
+    # family), so this is not yet wired to kitty; font unification lands in the
+    # Stage 3 re-skin.
     mono = {
-      family = "Maple Mono NF"; # Keep your current mono font
+      family = "Maple Mono NF";
       size = 10;
     };
-
-    # Terminal font
-    terminal = {
-      family = "Terminus";
-      size = 12;
-    };
   };
 
-  # Spacing & Layout (from linux-retroism sway config)
   spacing = {
-    # Gaps and padding
-    gapInner = 8;               # Inner gaps between windows
-    gapOuter = 4;               # Outer gaps from screen edge
+    gapInner = 8;
+    gapOuter = 4;
+    borderWidth = 1;
 
-    # Border widths
-    borderWidth = 1;            # Window border width (thin borders)
-    borderWidthFocused = 1;     # Focused window border
+    # SwayFX shadow
+    shadowOffset = 4;
+    shadowBlurRadius = 1;
 
-    # Shadows (for SwayFX)
-    shadowOffset = 4;           # Shadow offset (x and y)
-    shadowBlurRadius = 1;       # Shadow blur radius
-
-    # Terminal padding
-    terminalPaddingX = 7;       # Terminal horizontal padding
-    terminalPaddingY = 10;      # Terminal vertical padding
-
-    # Bar/panel dimensions
-    barHeight = 24;             # Top/bottom bar height
-    barPadding = 4;             # Padding inside bars
-
-    # Rounding (0 for retro sharp corners)
-    cornerRadius = 0;           # Sharp corners for 90s aesthetic
+    # kitty padding
+    terminalPaddingX = 7;
+    terminalPaddingY = 10;
   };
 
-  # Window decorations
-  decorations = {
-    titleBarHeight = 20;        # Height of window title bars
-    buttonSize = 16;            # Size of window control buttons
-    borderStyle = "solid";      # Border style
-  };
-
-  # Icons & Cursors
+  # Icons & cursors — applied via GTK in Stage 3 (not yet consumed).
   theme = {
-    iconTheme = "Chicago95";    # Classic 90s icon theme (or similar)
-    cursorTheme = "Retrosmart-xcursor"; # Retro cursor theme
+    iconTheme = "Chicago95";
+    cursorTheme = "Retrosmart-xcursor";
     cursorSize = 24;
   };
 }
