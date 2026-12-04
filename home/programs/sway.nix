@@ -53,46 +53,17 @@ in
     ];
   };
 
-  # Idle: lock after 4 min, suspend after 5 (replaces the raw `exec swayidle`).
-  services.swayidle = {
-    enable = true;
-    extraArgs = [ "-w" ];
-    timeouts = [
-      {
-        timeout = 240;
-        command = "${pkgs.swaylock}/bin/swaylock -f";
-      }
-      {
-        timeout = 300;
-        command = "${pkgs.systemd}/bin/systemctl suspend";
-      }
-    ];
-    events = [
-      {
-        event = "before-sleep";
-        command = "${pkgs.swaylock}/bin/swaylock -f";
-      }
-    ];
-  };
-
-  # Declarative output layout + hotplug (replaces the hardcoded `output …` lines).
-  # "docked" = Dell (DP-2) left + laptop (eDP-1) right; "laptop" = eDP-1 only.
-  services.kanshi = {
-    enable = true;
-    settings = [
-      {
-        profile.name = "docked";
-        profile.outputs = [
-          { criteria = "DP-2"; mode = "1920x1080@60Hz"; position = "0,0"; status = "enable"; }
-          { criteria = "eDP-1"; mode = "1920x1080@60Hz"; position = "1920,0"; status = "enable"; }
-        ];
-      }
-      {
-        profile.name = "laptop";
-        profile.outputs = [
-          { criteria = "eDP-1"; mode = "1920x1080@60Hz"; position = "0,0"; status = "enable"; }
-        ];
-      }
-    ];
-  };
+  # kanshi output profiles. Run via `exec kanshi` from the sway config (so it
+  # reliably inherits WAYLAND_DISPLAY) rather than the home-manager service,
+  # which hit a systemd env-condition race. "docked" = Dell (DP-2) left + laptop
+  # (eDP-1) right; "laptop" = eDP-1 only.
+  xdg.configFile."kanshi/config".text = ''
+    profile docked {
+      output DP-2 mode 1920x1080@60Hz position 0,0
+      output eDP-1 mode 1920x1080@60Hz position 1920,0
+    }
+    profile laptop {
+      output eDP-1 mode 1920x1080@60Hz position 0,0
+    }
+  '';
 }

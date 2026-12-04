@@ -16,7 +16,7 @@
       kitty
 
       # Desktop
-      swaylock
+      swaylock swayidle kanshi
     ];
     wrapperFeatures.gtk = true;
   };

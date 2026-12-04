@@ -8,15 +8,22 @@
 # WAYLAND_DISPLAY condition on user services like swayidle.
 
 # ===================== MONITOR/OUTPUT CONFIGURATION ==============
-# Output layout + modes + hotplug are managed by services.kanshi — see
-# home/programs/sway.nix: "docked" (Dell left + laptop right) / "laptop" (eDP-1).
-# (The `output * bg` wallpaper line is still appended by sway.nix.)
+# Output layout + hotplug via kanshi, run as an exec so it reliably inherits
+# WAYLAND_DISPLAY. Profiles live in home/programs/sway.nix (kanshi/config):
+# "docked" = Dell left + laptop right; "laptop" = eDP-1 only.
+# (The `output * bg` wallpaper line is appended by sway.nix.)
+exec kanshi
 # =================================================================
 
 exec nm-applet
 # Start fcitx5 for Chinese input
 exec fcitx5 -d
-# Idle/lock + auto-suspend are handled by services.swayidle (home/programs/sway.nix).
+# Idle: lock after 20 min, suspend after 30. Run via `exec` so swayidle reliably
+# inherits WAYLAND_DISPLAY (the home-manager systemd-service route hit an env race).
+exec swayidle -w \
+  timeout 1200 'swaylock -f' \
+  timeout 1800 'systemctl suspend' \
+  before-sleep 'swaylock -f'
 # Lock immediately on lid close (more reliable than relying on before-sleep timing)
 bindswitch --reload --locked lid:on exec swaylock -f
 # =================================================================
