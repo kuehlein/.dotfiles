@@ -1,9 +1,34 @@
-# SOPS configuration for secret management
+# SOPS configuration for secret management.
+#
+# Recipients come in two kinds:
+#   - machine host key (&t490): system / shared secrets, decrypted by root at boot.
+#   - per-user keys (&kuehlein, &work): each user's own secrets, held in that
+#     user's ~/.config/sops/age/keys.txt (0600, NEVER committed). A non-admin user
+#     can only decrypt a file its own key is a recipient of.
+#
+# Each secrets/<file>.yaml is encrypted to exactly the recipients in its rule
+# below. Editing a rule only affects *new* encryptions — re-key an existing file
+# with `sops updatekeys secrets/<file>.yaml`. See docs/SECRETS.md.
 keys:
-  - &t490 age1j5stf7fgf2gfwptzn43tzma3cp7chzhuz025f98efefh4nzzuvjqgvz293
+  - &t490     age1j5stf7fgf2gfwptzn43tzma3cp7chzhuz025f98efefh4nzzuvjqgvz293
+  - &kuehlein age1atwyascre8zturpecctkqars666we5zrfgtfmdnmlmhsye2ltg9sq5cw43
+  - &work     age1xq24sj84vcyy8wpmhy2l84e2apchj4gdc0rtl3f5z57r0hhu9u7qqa320y
 
 creation_rules:
+  # System / shared secrets (e.g. the GitHub SSH key) — deployed by root at boot.
   - path_regex: secrets/secrets\.yaml$
     key_groups:
       - age:
           - *t490
+
+  # kuehlein's personal secrets — decryptable only by kuehlein's key.
+  - path_regex: secrets/personal\.yaml$
+    key_groups:
+      - age:
+          - *kuehlein
+
+  # Per-contract secrets — decryptable only by that contract user's key.
+  - path_regex: secrets/work\.yaml$
+    key_groups:
+      - age:
+          - *work

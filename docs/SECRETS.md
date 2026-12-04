@@ -2,6 +2,19 @@
 
 This NixOS configuration uses [sops-nix](https://github.com/Mic92/sops-nix) for managing secrets like API keys, passwords, and credentials.
 
+## Key model
+
+Secrets are encrypted to **age recipients**, of two kinds (see `.sops.yaml`):
+
+| Recipient | Lives in | Decrypts |
+|---|---|---|
+| **Host key** (`&t490`) | `/etc/ssh/ssh_host_ed25519_key` (root-only) | **system / shared** secrets, deployed by root at boot — currently `secrets/secrets.yaml` (the GitHub SSH key) |
+| **Per-user keys** (`&kuehlein`, `&work`) | each user's `~/.config/sops/age/keys.txt` (`0600`, **never committed**) | that user's **own** file — `secrets/personal.yaml`, `secrets/work.yaml` |
+
+Each `secrets/<file>.yaml` is encrypted to exactly the recipients listed for it. A non-admin user holds only its own key, so `work` can decrypt `work.yaml` but **not** `secrets.yaml` or `personal.yaml`. (The `kuehlein` admin can still `sudo`-read anything — the accepted model; per-user keys stop the *non-admin* user, not root.)
+
+> **Status:** the keys and `.sops.yaml` rules are in place, but there are no per-user secrets yet. `secrets.yaml` (host key) is the only live secret file. Create + deploy a per-user secret the day you need one — see [Per-user & per-contract secrets](#per-user--per-contract-secrets).
+
 ## Quick Start
 
 ### View/Edit Secrets
@@ -51,6 +64,51 @@ systemd.services.my-service = {
   '';
 };
 ```
+
+## Per-user & per-contract secrets
+
+Each user keeps its own encrypted file, decryptable only by that user's key.
+
+### Edit your own secrets
+
+Run **as that user** — no root needed; sops finds your key at `~/.config/sops/age/keys.txt` and the recipients from `.sops.yaml`:
+
+```bash
+sops secrets/personal.yaml     # as kuehlein
+sops secrets/work.yaml         # as the work user
+```
+
+The first edit of a not-yet-existing file creates it, encrypted to just your key.
+
+### Deploy a user secret
+
+Declaring a secret makes it appear as a file at runtime. Pick per secret:
+
+- **User-key only (strongest isolation)** — import `sops-nix` into that user's
+  home-manager config and declare the secret with their key. Only that user (and
+  `sudo`) can ever decrypt it. *Caveat:* home-manager deploys on login/activation,
+  so the secret lands in the user's session, not at early boot.
+- **Host key (boot-time, robust)** — add `*t490` to the file's rule in
+  `.sops.yaml`, run `sops updatekeys secrets/<file>.yaml`, and declare it in
+  `modules/system/secrets.nix` with `owner = "<user>"`. Root deploys it at boot to
+  a file the user owns. Simpler, but root/host can then decrypt it.
+
+With no per-user secrets today, neither is wired yet.
+
+### Add a contract's secrets
+
+The seeded `work` contract already has its key + a `secrets/work\.yaml` rule. For a **new** contract:
+
+1. **Generate its age key** once, as that user — reuse the age binary already in
+   the store if `nix-shell` is slow for a fresh user:
+   ```bash
+   sudo -u <name> sh -c 'mkdir -p ~/.config/sops/age; \
+     /nix/store/*-age-*/bin/age-keygen -o ~/.config/sops/age/keys.txt'
+   ```
+   It prints the `age1…` public line.
+2. **Add its public recipient + a rule** to `.sops.yaml` (mirror `&work` / `secrets/work\.yaml`).
+3. As that user: `sops secrets/<name>.yaml`, add `key: value`.
+4. **Deploy** it (see [Deploy a user secret](#deploy-a-user-secret)).
 
 ## Multi-Machine Setup
 
