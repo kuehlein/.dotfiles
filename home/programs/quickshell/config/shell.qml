@@ -4,8 +4,9 @@
 //@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
 
 /* NOTE: CHANGE THESE IF YOU WANT TO USE A DIFFERENT ICON THEME:*/
-//@ pragma IconTheme RetroismIcons
-//@ pragma Env QS_ICON_THEME=RetroismIcons
+/* LOCAL EDIT (Chicago95 migration): RetroismIcons -> Chicago95 (pkgs.chicago95) */
+//@ pragma IconTheme Chicago95
+//@ pragma Env QS_ICON_THEME=Chicago95
 
 import QtQuick
 import Quickshell

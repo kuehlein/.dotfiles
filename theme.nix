@@ -3,6 +3,7 @@
 # Consumed by:
 #   - modules/programs/sway.nix   (WM font, gaps, borders, window colors, shadows)
 #   - home/programs/kitty.nix     (terminal palette + padding)
+#   - home/programs/gtk.nix       (GTK + icon + cursor theme names)
 #
 # The Chicago95 re-skin (Stage 3) is a value swap *in this file*, not a hunt
 # across the repo. Based on linux-retroism by diinki
@@ -78,10 +79,12 @@
     terminalPaddingY = 10;
   };
 
-  # Icons & cursors — applied via GTK in Stage 3 (not yet consumed).
+  # GTK widget / icon / cursor theme names — consumed by home/programs/gtk.nix,
+  # which maps each name to the package that provides it (pkgs.chicago95, etc.).
   theme = {
+    gtkTheme = "Chicago95";
     iconTheme = "Chicago95";
-    cursorTheme = "Retrosmart-xcursor";
+    cursorTheme = "Chicago95 Standard Cursors";
     cursorSize = 24;
   };
 }
