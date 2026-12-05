@@ -1,9 +1,9 @@
 { pkgs, ... }: {
   services = {
     displayManager = {
-      # SwayFX registers its own greeter session via programs.sway (see
-      # modules/programs/sway.nix). A `sessionPackages = [ sway ]` here would add
-      # a SECOND, vanilla-sway session entry — intentionally omitted.
+      # programs.sway (modules/programs/sway.nix) already registers the Sway
+      # session. A `sessionPackages = [ sway ]` here would add a duplicate
+      # session entry — intentionally omitted.
       ly.enable = true;
     };
 

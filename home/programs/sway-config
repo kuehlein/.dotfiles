@@ -44,9 +44,9 @@ set $menu quickshell ipc call appLauncher_$(swaymsg -t get_outputs -r | jq -r '.
 
 
 # ===================== BORDERS, GAPS, COLORS =====================
-# Font, gaps, borders, client.* window colors and SwayFX shadows are generated
-# from /etc/nixos/theme.nix (the single source of truth) and prepended by
-# modules/programs/sway.nix. Edit the look there, not here.
+# Font, gaps, borders and client.* window colors are generated from
+# /etc/nixos/theme.nix (the single source of truth) and prepended by
+# home/programs/sway.nix. Edit the look there, not here.
 # =================================================================
 
 

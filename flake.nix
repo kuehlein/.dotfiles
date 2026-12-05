@@ -1,5 +1,5 @@
 {
-  description = "NixOS configuration with SwayFX for t490";
+  description = "NixOS configuration with Sway for t490";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";

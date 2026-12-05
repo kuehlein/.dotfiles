@@ -1,6 +1,7 @@
 { ... }:
 let
   theme = import ../../theme.nix;
+  mono = theme.fonts.mono;
 in {
   programs.kitty = {
     enable = true;
@@ -17,8 +18,9 @@ in {
       # Scrollback
       scrollback_lines = 3000;
 
-      # Font
-      font_size = 11;
+      # Font (DOS VGA from theme.nix)
+      font_family = mono.family;
+      font_size = mono.size;
 
       # Remote control (used by shell wrappers e.g. `presenterm`)
       allow_remote_control = "yes";
@@ -26,30 +28,30 @@ in {
       # Opacity
       background_opacity = "0.985";
 
-      # Colors (linux-retroism default theme)
-      cursor = "#${theme.colors.cursor}";
+      # Colors — the Win95 MS-DOS Prompt: a black screen with the VGA palette
+      background = "#${theme.colors.black}";
+      foreground = "#${theme.colors.white}";
+      cursor = "#${theme.colors.white}";
       selection_background = "#${theme.colors.selection}";
       selection_foreground = "#${theme.colors.selectionText}";
-      background = "#${theme.colors.background}";
-      foreground = "#${theme.colors.foreground}";
 
-      # ANSI colors
+      # ANSI colors — standard order, VGA palette (0-7 normal, 8-15 bright)
       color0 = "#${theme.colors.black}";
       color1 = "#${theme.colors.red}";
       color2 = "#${theme.colors.green}";
-      color3 = "#${theme.colors.purple}";
+      color3 = "#${theme.colors.yellow}";
       color4 = "#${theme.colors.blue}";
-      color5 = "#${theme.colors.yellow}";
-      color6 = "#${theme.colors.violet}";
-      color7 = "#${theme.colors.magenta}";
-      color8 = "#${theme.colors.cyan}";
-      color9 = "#${theme.colors.red}";
-      color10 = "#${theme.colors.green}";
-      color11 = "#${theme.colors.purple}";
-      color12 = "#${theme.colors.blue}";
-      color13 = "#${theme.colors.yellow}";
-      color14 = "#${theme.colors.violet}";
-      color15 = "#${theme.colors.white}";
+      color5 = "#${theme.colors.magenta}";
+      color6 = "#${theme.colors.cyan}";
+      color7 = "#${theme.colors.white}";
+      color8 = "#${theme.colors.brightBlack}";
+      color9 = "#${theme.colors.brightRed}";
+      color10 = "#${theme.colors.brightGreen}";
+      color11 = "#${theme.colors.brightYellow}";
+      color12 = "#${theme.colors.brightBlue}";
+      color13 = "#${theme.colors.brightMagenta}";
+      color14 = "#${theme.colors.brightCyan}";
+      color15 = "#${theme.colors.brightWhite}";
     };
 
     keybindings = {

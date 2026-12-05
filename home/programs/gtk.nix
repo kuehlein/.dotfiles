@@ -11,6 +11,12 @@ in
   gtk = {
     enable = true;
 
+    # UI font from theme.nix (W95FA).
+    font = {
+      name = theme.fonts.ui.family;
+      size = theme.fonts.ui.size;
+    };
+
     theme = {
       package = pkgs.chicago95;
       name = theme.theme.gtkTheme;
@@ -26,9 +32,12 @@ in
     gtk4.extraConfig.gtk-application-prefer-dark-theme = false;
   };
 
-  # Unify the cursor across GTK + XWayland (exports XCURSOR_THEME/SIZE); Sway and
-  # Quickshell pick up the same via the environment.
+  # Unify the cursor across GTK + XWayland (exports XCURSOR_THEME/SIZE);
+  # Quickshell picks it up via the env. Sway gets it from a `seat * xcursor_theme`
+  # line in home/programs/sway.nix (the pointerCursor `sway.enable` option can't
+  # be used here — it clashes with our `config = null`).
   home.pointerCursor = {
+    enable = true;
     package = chicago95-cursors;
     name = theme.theme.cursorTheme;
     size = theme.theme.cursorSize;
@@ -36,7 +45,7 @@ in
     x11.enable = true;
   };
 
-  # W95FA (Windows 95 UI font) is available now; it becomes the UI font in the
-  # Stage 5 palette/font flip (theme.nix `fonts.ui`).
+  # W95FA — the Windows 95 UI font (theme.nix `fonts.ui`), wired into GTK above
+  # and into Sway via home/programs/sway.nix.
   home.packages = [ w95fa ];
 }

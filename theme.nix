@@ -1,7 +1,7 @@
 # Design tokens — the SINGLE SOURCE OF TRUTH for the desktop's look.
 #
 # Consumed by:
-#   - modules/programs/sway.nix   (WM font, gaps, borders, window colors, shadows)
+#   - modules/programs/sway.nix   (WM font, gaps, borders, window colors)
 #   - home/programs/kitty.nix     (terminal palette + padding)
 #   - home/programs/gtk.nix       (GTK + icon + cursor theme names)
 #
@@ -11,57 +11,63 @@
 
 {
   colors = {
+    # The classic Windows 95 system palette (see docs/ROADMAP.md §3).
+
     # Base
-    background    = "101010"; # dark background
-    surface       = "141216"; # window / bar background
-    foreground    = "d8d8d8"; # primary text (focused windows)
-    foregroundDim = "d8cab8"; # dimmed text (inactive / unfocused windows)
+    background    = "008080"; # desktop teal
+    surface       = "c0c0c0"; # 3D face — bar / window chrome / buttons
+    foreground    = "000000"; # primary text (on silver / white)
+    foregroundDim = "808080"; # dimmed text (inactive / unfocused)
 
-    # Accent
-    primary = "207874"; # teal accent
-    cursor  = "207874";
+    # Accent (the active title-bar navy)
+    primary = "000080";
+    cursor  = "000080";
 
-    # Selection
-    selection     = "d8d8d8";
-    selectionText = "207874";
+    # Selection (navy fill, white text — the Win95 highlight)
+    selection     = "000080";
+    selectionText = "ffffff";
 
     # Window borders (sway client.*)
-    borderFocused         = "d8d8d8";
-    borderFocusedInactive = "9b9b9b";
-    borderUnfocused       = "9b9b9b";
-    borderUrgent          = "fca002";
-    borderPlaceholder     = "bababa";
+    borderFocused         = "000080"; # active title navy
+    borderFocusedInactive = "808080"; # inactive title gray
+    borderUnfocused       = "808080";
+    borderUrgent          = "ff0000";
+    borderPlaceholder     = "c0c0c0";
 
-    # Terminal ANSI palette (kitty)
-    black   = "9400ff";
-    red     = "ff0000";
-    green   = "00ff5d";
-    yellow  = "fce40f";
-    blue    = "7b91fc";
-    magenta = "ff00ee";
-    cyan    = "92fcfa";
-    white   = "d3d3d3";
-    purple  = "AC82E9";
-    violet  = "8F56E1";
+    # Terminal ANSI palette (kitty) — IBM VGA / Win95 console (0-7 normal, 8-15 bright)
+    black   = "000000";
+    red     = "aa0000";
+    green   = "00aa00";
+    yellow  = "aa5500"; # VGA "brown"
+    blue    = "0000aa";
+    magenta = "aa00aa";
+    cyan    = "00aaaa";
+    white   = "aaaaaa";
 
-    # SwayFX shadow
-    shadow = "000000";
+    brightBlack   = "555555";
+    brightRed     = "ff5555";
+    brightGreen   = "55ff55";
+    brightYellow  = "ffff55";
+    brightBlue    = "5555ff";
+    brightMagenta = "ff55ff";
+    brightCyan    = "55ffff";
+    brightWhite   = "ffffff";
   };
 
   fonts = {
-    # WM / UI font. Reproduces the current `Maple Mono Regular 10` sway font.
+    # WM / UI font — the Windows 95 UI typeface (W95FA), built by
+    # home/packages/w95fa.nix and added to the profile by home/programs/gtk.nix.
     ui = {
-      family = "Maple Mono";
+      family = "W95FA";
       weight = "Regular";
       size = 10;
     };
 
-    # Monospace / terminal family. NOTE: kitty currently sets size only (not
-    # family), so this is not yet wired to kitty; font unification lands in the
-    # Stage 5 re-skin.
+    # Monospace / terminal family — the DOS VGA console font shipped by
+    # pkgs.chicago95 (consumed by home/programs/kitty.nix).
     mono = {
-      family = "Maple Mono NF";
-      size = 10;
+      family = "More Perfect DOS VGA";
+      size = 11;
     };
   };
 
@@ -69,10 +75,6 @@
     gapInner = 8;
     gapOuter = 4;
     borderWidth = 1;
-
-    # SwayFX shadow
-    shadowOffset = 4;
-    shadowBlurRadius = 1;
 
     # kitty padding
     terminalPaddingX = 7;

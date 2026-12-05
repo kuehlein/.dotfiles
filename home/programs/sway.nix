@@ -1,6 +1,6 @@
 # Sway, managed by home-manager (per-user).
 #
-# NixOS `programs.sway` (modules/programs/sway.nix) still provides the SwayFX
+# NixOS `programs.sway` (modules/programs/sway.nix) still provides the Sway
 # binary + session wiring, so here `package = null` (we don't install a second
 # sway) and `config = null` (we supply the whole config as readable text via
 # extraConfig). The *themed* lines are generated from theme.nix; the behavior
@@ -12,6 +12,7 @@ let
   c = theme.colors;
   s = theme.spacing;
   f = theme.fonts.ui;
+  t = theme.theme;
 
   wallpaper = ../../assets/wallpapers/copyleft.png;
 
@@ -19,6 +20,8 @@ let
   swayTheme = ''
     # === Generated from /etc/nixos/theme.nix — edit the look there, not here ===
     font pango:${f.family} ${f.weight} ${toString f.size}
+
+    seat * xcursor_theme "${t.cursorTheme}" ${toString t.cursorSize}
 
     gaps inner ${toString s.gapInner}px
     gaps outer ${toString s.gapOuter}px
@@ -32,17 +35,12 @@ let
     client.unfocused        #${c.borderUnfocused} #${c.surface} #${c.foregroundDim} #${c.borderUnfocused} #${c.borderUnfocused}
     client.urgent           #${c.borderUrgent} #${c.surface} #${c.foregroundDim} #${c.borderUrgent} #${c.borderUrgent}
     client.placeholder      #${c.borderPlaceholder} #${c.surface} #${c.foregroundDim} #${c.borderPlaceholder} #${c.borderPlaceholder}
-
-    shadows enable
-    shadow_offset ${toString s.shadowOffset} ${toString s.shadowOffset}
-    shadow_color #${c.shadow}
-    shadow_blur_radius ${toString s.shadowBlurRadius}
   '';
 in
 {
   wayland.windowManager.sway = {
     enable = true;
-    package = null; # NixOS programs.sway provides SwayFX + session wiring
+    package = null; # NixOS programs.sway provides Sway + session wiring
     checkConfig = false; # no-op with package=null (sway --validate needs the pkg)
     systemd.enable = true; # wires sway-session.target so HM user services (swayidle, …) start
     config = null; # supply the whole config as text (keeps the readable raw file)
