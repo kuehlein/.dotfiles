@@ -32,7 +32,7 @@ let
     title_align left
 
     # client.<state> <frame-border> <title-bg> <title-text> <indicator> <child-border>
-    client.focused          #${c.borderFocused} #${c.primary} #${c.selectionText} #${c.primary} #${c.borderFocused}
+    client.focused          #${c.borderFocused} #${c.primary} #${c.selectionText} #${c.borderFocused} #${c.borderFocused}
     client.focused_inactive #${c.borderFocusedInactive} #${c.foregroundDim} #${c.surface} #${c.borderFocusedInactive} #${c.borderFocusedInactive}
     client.unfocused        #${c.borderUnfocused} #${c.foregroundDim} #${c.surface} #${c.borderUnfocused} #${c.borderUnfocused}
     client.urgent           #${c.borderUrgent} #${c.borderUrgent} #${c.selectionText} #${c.borderUrgent} #${c.borderUrgent}
