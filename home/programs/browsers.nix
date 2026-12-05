@@ -8,8 +8,11 @@
     package = pkgs.brave;
   };
 
-  # Brave forces its own dark mode via the flags above. We deliberately do NOT
-  # set org.gnome.desktop.interface `color-scheme = prefer-dark` here: that key is
-  # libadwaita's/GTK4's dark-light switch and would fight the light Chicago95 GTK
-  # theme (it's not "independent of the GTK theme" — it IS the theme signal).
+  # Deliberate global dark-mode preference. NOTE: this GNOME key is what actually
+  # drives dark *chrome* in Brave (the flags above only dark-mode web content); it
+  # also darkens GTK4/libadwaita apps. That's in tension with the light Chicago95
+  # (Win95) look — the light-vs-dark end state is a Stage-5 decision. If you later
+  # want a light Win95 desktop but a dark browser, set Brave's own Appearance ->
+  # Dark (per-profile) and drop this key instead.
+  dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
 }
