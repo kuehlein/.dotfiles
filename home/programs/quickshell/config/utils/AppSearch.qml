@@ -29,4 +29,19 @@ Singleton {
             return false;
         return Quickshell.iconPath(iconName, true);
     }
+
+    // [nixos fork] Resolve an icon path from a window app_id / X11 class, with a
+    // lowercase fallback. Returns "" when nothing matches (check=true). Used by
+    // the workspace tabs to label windows.
+    function iconFor(appId) {
+        if (!appId || appId.length === 0)
+            return "";
+        var p = Quickshell.iconPath(appId, true);
+        if (p && p.length > 0)
+            return p;
+        p = Quickshell.iconPath(appId.toLowerCase(), true);
+        if (p && p.length > 0)
+            return p;
+        return "";
+    }
 }

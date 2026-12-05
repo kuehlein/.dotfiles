@@ -19,8 +19,8 @@ let
   };
 in
 {
-  # Quickshell config — vendored upstream (linux-retroism), kept mergeable with
-  # minimal, clearly-marked local edits.
+  # Quickshell config — forked from linux-retroism (see ./FORK.md). We've
+  # diverged structurally (Chicago95 taskbar) and no longer track upstream.
   home.file.".config/quickshell" = {
     source = ./config;
     recursive = true;

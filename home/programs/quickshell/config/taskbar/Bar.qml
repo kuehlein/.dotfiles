@@ -67,49 +67,35 @@ Scope {
                 }
                 /*=== ===================================== ===*/
 
-                /*=== Workspaces & Background for it ===*/
-                Item {
-                    id: test2
-                    anchors.verticalCenter: parent.verticalCenter
+                /*=== LOCAL FORK (Chicago95): Start button + workspace tabs ===*/
+                // Win95 taskbar order: [Start][workspace tabs] .... [scratchpad][tray][clock]
+                StartButton {
+                    id: startButton
                     anchors.left: parent.left
-                    height: parent.height - 8
-
-                    // The margins are weird due to the additional outlines added to each button
-                    // that add depth, which is 1 pixel; thus we expand the width by 5 and not 4.
-                    anchors.leftMargin: 11
-                    width: workspaces.width + 5
-                    Rectangle {
-                        id: background2
-                        anchors.fill: test2
-
-                        anchors.bottomMargin: -2
-                        color: "transparent"
-                        Rectangle {
-                            anchors.fill: background2
-                            border.width: 0
-                            color: Config.colors.shadow
-                        }
-                        Rectangle {
-                            anchors.fill: background2
-                            color: "transparent"
-                            border.width: 1
-                            z: -5
-                            anchors.margins: -1
-                            anchors.bottomMargin: 1
+                    anchors.leftMargin: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    isToggled: root.currentPopup == Config.SystemPopup.Startmenu
+                    onClicked: {
+                        if (root.currentPopup == Config.SystemPopup.None) {
+                            startMenu.openStartMenu();
+                            root.currentPopup = Config.SystemPopup.Startmenu;
+                        } else {
+                            taskbar.closeAllPopups();
                         }
                     }
-                    Workspaces {
-                        id: workspaces
-                        anchors.leftMargin: 2
-                        anchors.rightMargin: 0
-                    }
+                }
+                Workspaces {
+                    id: workspaces
+                    anchors.left: startButton.right
+                    anchors.leftMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
                 }
                 /*=== ============================== ===*/
 
                 /*=== StartMenu & Other popup Stuff ===*/
                 Popups.StartMenu {
                     id: startMenu
-                    menuWidth: workspaces.width + startmenuButton.width
+                    menuWidth: 0 // opens at the far left, above the Start button
                     closeCallback: taskbar.closeAllPopups
                 }
                 Popups.AppLauncher {
@@ -131,37 +117,10 @@ Scope {
                     root.currentPopup = Config.SystemPopup.None;
                 }
 
-                TaskbarButton {
-                    id: startmenuButton
-                    isToggled: root.currentPopup == Config.SystemPopup.Startmenu ? true : false
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: workspaces.width + 20 + 4
-                    onClicked: {
-                        if (root.currentPopup == Config.SystemPopup.None) {
-                            startMenu.openStartMenu();
-                            root.currentPopup = Config.SystemPopup.Startmenu;
-                        } else {
-                            taskbar.closeAllPopups();
-                            root.currentPopup = Config.SystemPopup.None;
-                        }
-                    }
-                }
-                TaskbarButton {
-                    id: appLauncherButton
-                    isToggled: root.currentPopup == Config.SystemPopup.AppLauncher ? true : false
-                    iconFontValue: "\ue8b6"
-                    anchors.centerIn: parent
-                    onClicked: {
-                        if (root.currentPopup == Config.SystemPopup.None) {
-                            appLauncher.openAppLauncher();
-                            root.currentPopup = Config.SystemPopup.AppLauncher;
-                        } else {
-                            taskbar.closeAllPopups();
-                            root.currentPopup = Config.SystemPopup.None;
-                        }
-                    }
-                }
+                // Start button lives in the left cluster above. The app
+                // launcher has no bar button (not a Win95 element); it's opened
+                // with $mod+d via the IPC handler below, and will fold into the
+                // Start menu in the next batch.
                 Scope {
                     id: appLauncherIpc
                     property string screenName: taskbar.screen.name
@@ -211,6 +170,15 @@ Scope {
                         anchors.centerIn: parent
                     }
                 }
+
+                /*=== LOCAL FORK (Chicago95): scratchpad indicator ===*/
+                Scratchpad {
+                    id: scratchpad
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: test.left
+                    anchors.rightMargin: scratchpad.visible ? 6 : 0
+                }
+                /*=== ============================== ===*/
 
                 /*=== System Tray & Background for it ===*/
                 Item {
@@ -286,7 +254,6 @@ Scope {
 
     enum SystemPopups {
         Startmenu,
-        ThemePicker,
         None
     }
 }

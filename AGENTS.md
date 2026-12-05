@@ -27,9 +27,10 @@ reads this config directly, so **keep everything scannable and human-readable.**
   `home/common.nix`.
 - `home/programs/sway-config` — raw Sway config (plain text, read via `builtins.readFile`
   by `home/programs/sway.nix`; **not** Nix).
-- `home/programs/quickshell/config/` — **vendored upstream** (linux-retroism by diinki): the
-  QML taskbar / start menu / app launcher. Treat it as a vendored dependency — keep local
-  edits minimal and clearly marked so upstream stays mergeable.
+- `home/programs/quickshell/config/` — the QML taskbar / start menu / app launcher,
+  **forked** from linux-retroism by diinki (see `home/programs/quickshell/FORK.md`). We've
+  diverged structurally (Chicago95 taskbar) and no longer track upstream — edit freely;
+  `[nixos fork]` / `LOCAL FORK` markers flag where we differ from upstream.
 - `theme.nix` — design tokens; the single source for sway/kitty/gtk theming (values still
   mid-flip to the Win95 palette — see `docs/ROADMAP.md`).
 - `secrets/` — sops-nix encrypted. `assets/` — wallpapers. `docs/` — SETUP / SECRETS /

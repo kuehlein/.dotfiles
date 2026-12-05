@@ -1,95 +1,88 @@
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.I3
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 import ".."
+import "../utils" as Utils
 
+/* [nixos fork] Win95-style workspace tabs, labelled with their *content*:
+ * each tab shows its workspace number + the app icons of the windows on it,
+ * and the active tab additionally shows the focused window's title. The active
+ * tab is drawn sunken. Window/content data comes from SwayTree; the workspace
+ * list + focus + switching come from Quickshell.I3. */
 RowLayout {
     id: workspaces
-    spacing: 3
-    anchors.left: parent.left
-    anchors.verticalCenter: parent.verticalCenter
+    spacing: 4
 
-     property bool usingHyprland: Hyprland.workspaces.values.length == 0 ? false : true
+    property var currentWorkspaces: I3.workspaces.values
+        .filter(w => w.monitor && w.monitor.name === taskbar.screen.name)
+        .sort((a, b) => a.number - b.number)
+    property int focusedWs: I3.focusedWorkspace ? I3.focusedWorkspace.number : -1
 
-    // TODO: Improve this functionality
-    property var currentWorkspaces: usingHyprland ? Hyprland.workspaces.values.filter(w => w.monitor.name == taskbar.screen.name) : I3.workspaces.values.filter(w => w.monitor.name == taskbar.screen.name)
+    Repeater {
+        model: workspaces.currentWorkspaces
+        delegate: Item {
+            id: tab
+            required property var modelData
+            property bool active: modelData.number === workspaces.focusedWs
+            property var wins: SwayTree.windowsFor(modelData.number)
 
+            Layout.alignment: Qt.AlignVCenter
+            implicitHeight: 27
+            implicitWidth: row.implicitWidth + 14
 
-    Repeater { 
-        model: parent.currentWorkspaces
-        //model: Hyprland.workspaces.values.filter(w => w.monitor.name == taskbar.screen.name)
-        Button {
-            id: control
-            anchors.centerIn: parent.centerIn
-            contentItem: Text {
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: usingHyprland ? modelData.id : modelData.number
-                font.family: fontMonaco.name
-                width: 10
-                height: 10
-                font.pixelSize: Config.settings.bar.fontSize
-                color: Config.colors.text
+            Rectangle {
+                anchors.fill: parent
+                color: Config.colors.base
             }
-            onPressed: event => {
-                if(usingHyprland) {
-                    Hyprland.dispatch(`workspace ` + modelData.id);
-                }else {
-                  I3.dispatch(`workspace ` + modelData.number);
+            Bevel { sunken: tab.active }
+
+            RowLayout {
+                id: row
+                anchors.centerIn: parent
+                anchors.horizontalCenterOffset: tab.active ? 1 : 0
+                anchors.verticalCenterOffset: tab.active ? 1 : 0
+                spacing: 5
+
+                Text {
+                    text: tab.modelData.number
+                    font.family: fontMonaco.name
+                    font.pixelSize: Config.settings.bar.fontSize
+                    color: Config.colors.text
+                    Layout.leftMargin: 3
                 }
-                event.accepted = true;
-            }
-            NewBorder {
-                commonBorderWidth: 2
-                commonBorder: false
-                lBorderwidth: -2
-                rBorderwidth: 0
-                tBorderwidth: -4
-                bBorderwidth: -1
-                borderColor: Config.colors.outline
-                zValue: -1
-            }
-
-            // TODO: Improve this, it's very messy right now.
-            property int focusedWindowId: {
-                if (usingHyprland == true) {
-                    return Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1;
-                } else {
-                    return I3.focusedWorkspace ? I3.focusedWorkspace.number : -1;
+                Repeater {
+                    model: tab.wins.slice(0, 5)
+                    delegate: Image {
+                        required property var modelData
+                        source: Utils.AppSearch.iconFor(modelData.appId)
+                        sourceSize.width: 16
+                        sourceSize.height: 16
+                        Layout.preferredWidth: 16
+                        Layout.preferredHeight: 16
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        visible: source != ""
+                    }
+                }
+                Text {
+                    visible: tab.active && SwayTree.focusedTitle.length > 0
+                    text: SwayTree.focusedTitle
+                    font.family: fontMonaco.name
+                    font.pixelSize: Config.settings.bar.fontSize
+                    color: Config.colors.text
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: 180
+                    Layout.rightMargin: 3
                 }
             }
 
-            property color bgColor: {
-                if (modelData.urgent) {
-                    return Config.colors.urgent;
-                } else if (mouse.hovered) {
-                    return Config.colors.shadow;
-                } else if (usingHyprland && modelData.id == focusedWindowId) {
-                    return Config.colors.shadow;
-                } else if (!usingHyprland && modelData.number == focusedWindowId) {
-                    return Config.colors.shadow;
-                }
-                return Config.colors.base;
-            }
-
-            background: Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.horizontalCenter: parent.horizontalCenter
-                border.width: 1
-                border.color: Config.colors.outline
-                width: 22
-                height: 22
-                color: control.bgColor
-            }
-
-            HoverHandler {
-                id: mouse
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            MouseArea {
+                anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
+                onClicked: I3.dispatch("workspace number " + tab.modelData.number)
             }
         }
     }
