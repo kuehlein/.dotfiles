@@ -23,7 +23,7 @@
         description = "Why is this running? - Process causality explainer";
         homepage = homepage;
         license = licenses.asl20;
-        platform = [ "x86_64-linux" ];
+        platforms = [ "x86_64-linux" ]; # amd64-only prebuilt binary
       };
     };
   in {

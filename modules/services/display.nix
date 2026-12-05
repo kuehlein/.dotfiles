@@ -1,8 +1,10 @@
 { pkgs, ... }: {
   services = {
     displayManager = {
+      # SwayFX registers its own greeter session via programs.sway (see
+      # modules/programs/sway.nix). A `sessionPackages = [ sway ]` here would add
+      # a SECOND, vanilla-sway session entry — intentionally omitted.
       ly.enable = true;
-      sessionPackages = with pkgs; [ sway ];
     };
 
     # Lid switch behavior

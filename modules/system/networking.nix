@@ -7,8 +7,8 @@
 
   # Mullvad VPN: `enable` runs the daemon; `gui.enable` installs the desktop app
   # (the `mullvad` CLI comes with it). No account/credits needed to have it
-  # available. NOTE: as of nixpkgs 2026.4, pkgs.mullvad-vpn no longer bundles the
-  # daemon, so we leave `package` unset and let the module pull the daemon.
+  # available. NOTE: recent nixpkgs split the daemon out of pkgs.mullvad-vpn, so
+  # we leave `package` unset and let the module pull the daemon itself.
   services.mullvad-vpn = {
     enable = true;
     gui.enable = true;

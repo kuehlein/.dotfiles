@@ -1,7 +1,8 @@
 { ... }: {
   imports = [ ./hardware-configuration.nix ];
 
-  boot.kernelModules = [ "i915" ];
+  # (i915 is auto-loaded by udev for the Intel GPU given graphics.enable +
+  # redistributable firmware, so no explicit boot.kernelModules entry is needed.)
 
   hardware = {
     bluetooth.enable = true;
