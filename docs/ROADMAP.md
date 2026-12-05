@@ -1,6 +1,6 @@
 # Roadmap: cleanup, security, work/personal separation, and Chicago95
 
-*Status: Stages 0–4 done; Chicago95 flip (5–6) next. Last updated 2026-12-04.*
+*Status: Stages 0–4 done + the 2026-12-05 audit applied (see `docs/AUDIT.md`); Chicago95 flip (5–6) next. Last updated 2026-12-05.*
 
 Five intertwined efforts, staged so **every stage builds, boots, and is independently revertible**:
 
@@ -89,16 +89,17 @@ theme.nix (Win95 tokens)  ─┬─→ sway colors/font/gaps/borders   (home-man
 ### Package map
 | Surface | Choice | Notes |
 |---------|--------|-------|
-| GTK theme + icons | **`pkgs.chicago95`** (nixpkgs v3.0.1) | Ships GTK2/3/4 + icons + SDDM + VGA fonts. NOT cursors/sounds/plymouth/wallpapers — pull from source via `fetchFromGitHub`. |
+| GTK theme + icons | **`pkgs.chicago95`** (nixpkgs v3.0.1) | Ships GTK2/3 + icons + SDDM + VGA fonts. **No `gtk-4.0`** (not even upstream at v3.0.1); NOT cursors/sounds/plymouth/wallpapers. ✅ wired in Stage 4; cursors + W95FA packaged in-repo. |
 | GTK under Wayland | `gtk.*` + `dconf` + `home.pointerCursor` | Wayland GTK reads gsettings/dconf, not `GTK_THEME`. |
 | GTK4 / libadwaita | `@import` Chicago95 `gtk-4.0/gtk.css` | libadwaita resists theming — accept 1–2 imperfect apps. |
-| Qt apps | built-in **`qt.style.name = "windows"`** + `qt6ct` palette | Real Win9x bevels, no Kvantum. |
+| Qt apps | `qt` module, `platformTheme = gtk` (borrow Chicago95 colors) | ⚠️ `qt.style.name = "windows"` is **unverified** as a valid HM value; Chicago95's own route is qt5ct + the `qtstyleplugins` "Windows" style + `Chicago95_qt.conf`. Verify before relying on it (AUDIT M12). |
 | UI font | **W95FA** (OFL TTF — package it) | HiDPI-safe MS Sans Serif revival. |
 | Terminal font | Chicago95 **Less/More Perfect DOS VGA** | |
 | Cursor | **Chicago95 Standard Cursors** (from source) | |
-| Panel / Start menu | **keep Quickshell** (vendored linux-retroism) | Already draws 3D bevels; add a `"chicago95"` palette entry + fonts. |
+| Panel / Start menu | **keep Quickshell** (vendored linux-retroism) | Draws 3D bevels already. ⚠️ its palette + fonts are **hand-coded QML copied verbatim** — NOT driven by `theme.nix` (AUDIT H3). Stage 5 must build a `theme.nix`→Quickshell bridge (generate the `chicago95` palette/fonts), not hand-edit QML. |
 | Window chrome | sway `client.focused #000080 #c0c0c0 #ffffff …`, thin border | Tiling-native; solid navy (no gradient — authentic). |
-| Compositor fx | **SwayFX: disable** shadows/blur/corner_radius/dim | Flat Win95 look. |
+| Compositor fx | **SwayFX: disable** shadows/blur/corner_radius/dim | Flat Win95 look. Needs an fx on/off token in `theme.nix` (AUDIT L12). If ALL fx go, reconsider reverting to vanilla Sway (SwayFX would then earn nothing). |
+| App dark mode | global `color-scheme = prefer-dark` (`browsers.nix`) | Drives dark Brave chrome **and** dark GTK4/libadwaita. Lean: light Win95 desktop + dark apps/browser — see Stage 5 (AUDIT M4). |
 | Notifications | **swaync** (GTK CSS → beveled dialog) | |
 | Login | **greetd + ReGreet** | Set up + themed in Stage 6 (currently `ly`). |
 | Boot splash | `boot.plymouth.theme = "Chicago95"` (from source) | |
@@ -135,9 +136,34 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
   - [x] 3c (`2395d96`): per-user age keys (kuehlein + work) + `.sops.yaml` rules (`secrets.yaml`→host, `personal.yaml`→kuehlein, `work.yaml`→work); `docs/SECRETS.md` documents the model. **`secrets.yaml` left on the host key** (not split/re-keyed → zero risk to the GitHub key). No per-user secret deployed yet — lighting one up is a documented ~5-min job (user-key/HM vs host-key/system), deferred so we don't build empty pipelines or risk `switch`.
   - [ ] Moved out of Stage 3: **greetd + ReGreet** login picker + themed login → **Stage 6** (cosmetic; `ly` already picks a user by name). `services.flatpak` (tier-3 sandboxed apps) → optional, only if a contract needs it. Subtle work-session accent → fold into Chicago95 (Stage 5) if wanted.
 - **Stage 4 — Package Chicago95 via Nix** ✅ built (`3bc6f9c`): `pkgs.chicago95` (base, 3.0.1) for the GTK + icon theme; small in-repo derivations for **W95FA** (`home/packages/w95fa.nix`, OFL, woff→otf) and **Chicago95 cursors** (`chicago95-cursors.nix`, lifted from the package's own `src`). `gtk.nix` reads theme/icon/cursor *names* from `theme.nix`; Quickshell icons → Chicago95; **all `~/.local` hand-installs removed**. *Deferred/optional:* sounds, Plymouth, wallpapers. Base Chicago95 chosen over the non-reproducible "ClassicPlatinumStreamlined". Needs `switch` to apply.
-- **Stage 5 — Flip to Chicago95:** swap `theme.nix` values → Win95 palette; W95FA; teal desktop; Quickshell `"chicago95"` theme; `gtk.theme.name`; `qt.style="windows"`; disable SwayFX fx. Applies to both users via `common.nix`; work can get a tinted accent. Fix the Quickshell placeholders here.
+- **Stage 5 — Flip to Chicago95** (the visual reveal). The 2026-12-05 audit (`docs/AUDIT.md`)
+  showed this is **not a pure `theme.nix` value-swap** — several surfaces need structural wiring:
+  - `theme.nix`: flip `colors` → Win95 palette (§3), `fonts.ui`/`fonts.mono` → W95FA + DOS VGA,
+    and add an `effects.enable` (fx on/off) token (AUDIT L12, L16).
+  - **Quickshell**: build a `theme.nix`→panel bridge — generate the `chicago95` palette + fonts
+    (substituteAll / a generated JSON the QML reads) rather than hand-editing QML; bundle W95FA
+    into `config/fonts`; set `settings.json currentTheme`; fix the placeholder sysinfo /
+    profile-image and strip user-visible retroism branding (AUDIT H3, N4–N6).
+  - **GTK / cursor / Qt**: wire `gtk.font` from `theme.nix`; set `home.pointerCursor.sway.enable`
+    (or emit `seat * xcursor_theme`) so the cursor reaches Sway reliably (AUDIT M7); add the GTK4
+    `@import` for plain GTK4 (AUDIT M13); add the `qt` module — **verify the Qt route first** (M12).
+  - **kitty**: drive `font_family`/`font_size` from `theme.nix`; sane ANSI palette (AUDIT M6, L16).
+  - **sway**: Win95 `client.*` navy/silver borders; disable SwayFX fx via the new token.
+  - **Light-vs-dark decision:** the Win95 look is light, but the global `color-scheme = prefer-dark`
+    (in `browsers.nix`, for dark Brave) also darkens GTK4/libadwaita. **Current lean: light Win95
+    desktop + dark apps/browser** (keep the dark app preference; light GTK2/3 chrome) — confirm at
+    flip. Fully-light alternative: decouple Brave via its own Appearance→Dark and drop the key (M4).
+  - Applies to both users via `common.nix`; `work` can get a tinted accent.
 - **Stage 6 — Polish:** Plymouth boot splash; swaync beveled dialogs; themed swaylock; terminal palette; optional startup sound. **greetd + ReGreet** login picker, set up + themed here (replaces `ly`).
 - **🔒 Security capstone — LUKS backup+reinstall** (before any real client data lands).
+
+### Backlog (unscheduled)
+- 2FA / password hardening (old `flake.nix` TODO) — evaluate alongside the LUKS capstone.
+- Fix touchpad/app scrolling (old `flake.nix` TODO; vague — pin down the actual symptom first).
+- Pin per-contract `uid`/`gid` in `contracts.nix` + consider declarative passwords
+  (`hashedPasswordFile`) so accounts survive a reinstall without a manual `passwd` (AUDIT L8, L9).
+- Remove the orphaned `/home/kyle` (owner-run `sudo rm -rf`).
+- Old README wishlist: multiple-host configs, Intel ME disable, systemd-resolved/timesyncd review.
 
 ---
 
@@ -145,7 +171,9 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
 
 **Post-quantum / RSA context (no emergency):** the Dec 2 2026 joint ONCD/NSA/CISA statement says recent AI-cryptanalysis advances *"do not present an immediate and widespread threat"*, names **no broken algorithm**, and points to existing timelines (NIST IR 8547; EO 14412). Findings concern PQC candidates (HAWK) + lattice math, not a classical RSA/ECC break. This config is well-positioned (ed25519, age/X25519, OpenSSH PQ-hybrid KEX by default). Optional HNDL hedge for long-lived secrets: age PQ-hybrid recipient (`age1pq…`); skip unless a secret must stay confidential for years.
 
-**Per-user secrets:** see §2 — migrate the single host-key model to per-user age keys so work/personal ciphertext is mutually opaque in git and on disk.
+**Per-user secrets:** ✅ done (Stage 3c) — per-user age keys + per-file `.sops.yaml` rules
+(`secrets.yaml`→host, `personal.yaml`→kuehlein, `work.yaml`→work); no per-user secret deployed
+yet. **Back up each `~/.config/sops/age/keys.txt`** — not derivable, unlike the host key (AUDIT M5).
 
 **Disk encryption — LUKS2 via backup + reinstall (owner-run).** Now doubly motivated (NDA/client-data at rest). Machine: `nvme0n1` 476.9 GB SSD — `p1` ext4 (root + `/nix/store`, 184 GB used), `p2` 7.5 GB swap, `p3` 487 MB ESP; TRIM-capable; all plaintext.
 
