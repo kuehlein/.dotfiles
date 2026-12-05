@@ -21,7 +21,13 @@ let
   mkUser = c: lib.nameValuePair c.name {
     isNormalUser = true;
     description = "${c.name} — sandboxed 3rd-party contract (non-admin)";
-    extraGroups = [ "audio" "video" "input" "networkmanager" ];
+    # No extra groups. logind grants the active session its own input/audio/
+    # video/GPU via seat ACLs, so a sandboxed contract needs none — and `input`
+    # in particular would let a contract keylog the primary user (see
+    # docs/AUDIT.md). Network works via the system connection; NM *management* is
+    # withheld (the group can read system network secrets). If a contract must
+    # manage its own Wi-Fi, add a scoped polkit rule, not this group.
+    extraGroups = [ ];
     shell = pkgs.zsh;
   };
 
