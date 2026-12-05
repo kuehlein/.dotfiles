@@ -14,8 +14,6 @@ let
   f = theme.fonts.ui;
   t = theme.theme;
 
-  wallpaper = ../../assets/wallpapers/copyleft.png;
-
   # Theme block generated from theme.nix (single source of truth).
   swayTheme = ''
     # === Generated from /etc/nixos/theme.nix — edit the look there, not here ===
@@ -26,15 +24,19 @@ let
     gaps inner ${toString s.gapInner}px
     gaps outer ${toString s.gapOuter}px
 
-    default_border pixel ${toString s.borderWidth}px
-    default_floating_border pixel ${toString s.borderWidth}px
+    # Win95 window chrome: title bars (navy active / gray inactive, white
+    # left-aligned title) inside a thin silver frame. See docs/CHICAGO95-UX.md
+    # decision B1 (clickable buttons aren't attainable on Wayland tiling).
+    default_border normal ${toString s.borderWidth}
+    default_floating_border normal ${toString s.borderWidth}
+    title_align left
 
-    #                       border bg text indicator child_border
-    client.focused          #${c.borderFocused} #${c.surface} #${c.foreground} #${c.borderFocused} #${c.borderFocused}
-    client.focused_inactive #${c.borderFocusedInactive} #${c.surface} #${c.foregroundDim} #${c.borderFocusedInactive} #${c.borderFocusedInactive}
-    client.unfocused        #${c.borderUnfocused} #${c.surface} #${c.foregroundDim} #${c.borderUnfocused} #${c.borderUnfocused}
-    client.urgent           #${c.borderUrgent} #${c.surface} #${c.foregroundDim} #${c.borderUrgent} #${c.borderUrgent}
-    client.placeholder      #${c.borderPlaceholder} #${c.surface} #${c.foregroundDim} #${c.borderPlaceholder} #${c.borderPlaceholder}
+    # client.<state> <frame-border> <title-bg> <title-text> <indicator> <child-border>
+    client.focused          #${c.borderFocused} #${c.primary} #${c.selectionText} #${c.primary} #${c.borderFocused}
+    client.focused_inactive #${c.borderFocusedInactive} #${c.foregroundDim} #${c.surface} #${c.borderFocusedInactive} #${c.borderFocusedInactive}
+    client.unfocused        #${c.borderUnfocused} #${c.foregroundDim} #${c.surface} #${c.borderUnfocused} #${c.borderUnfocused}
+    client.urgent           #${c.borderUrgent} #${c.borderUrgent} #${c.selectionText} #${c.borderUrgent} #${c.borderUrgent}
+    client.placeholder      #${c.borderPlaceholder} #${c.foregroundDim} #${c.surface} #${c.borderPlaceholder} #${c.borderPlaceholder}
   '';
 in
 {
@@ -47,7 +49,7 @@ in
     extraConfig = builtins.concatStringsSep "\n" [
       swayTheme
       (builtins.readFile ./sway-config)
-      "output * bg ${wallpaper} fill"
+      "output * bg #${c.background} solid_color" # Win95 teal desktop
     ];
   };
 
