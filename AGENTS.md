@@ -7,7 +7,8 @@ Human-facing docs live in `README.md` and `docs/`.
 ## Project
 
 Personal **NixOS** configuration (flakes + home-manager) for a single host, **`t490`**
-(Lenovo ThinkPad T490, Wayland). Single user: `kuehlein`. The config is deliberately
+(Lenovo ThinkPad T490, Wayland). Primary user `kuehlein` (admin), plus sandboxed non-admin
+per-contract users (`modules/system/contracts.nix`). The config is deliberately
 **lightweight and ergonomic** — keep it lean: don't add packages, services, or abstraction
 without a clear reason, and prefer modern, well-maintained, Wayland-native tools. The owner
 reads this config directly, so **keep everything scannable and human-readable.**
@@ -20,14 +21,17 @@ reads this config directly, so **keep everything scannable and human-readable.**
 - `modules/{system,services,programs,packages}/*.nix` — system modules. Each is wired in
   **explicitly** in `flake.nix`'s `modules = [ … ]` list; adding a module means adding the
   file *and* that line.
-- `home/kuehlein.nix` + `home/programs/*` — home-manager. A new home module → add the file
-  *and* import it in `home/kuehlein.nix`.
-- `modules/programs/sway-config` — raw Sway config (plain text, read via
-  `builtins.readFile`; **not** Nix).
+- `home/{common,personal,work}.nix` + `home/programs/*` + `home/packages/*` — home-manager.
+  `common.nix` is the neutral shared base; `personal.nix` (kuehlein) and `work.nix`
+  (per-contract) import it. A new home module → add the file *and* import it in
+  `home/common.nix`.
+- `home/programs/sway-config` — raw Sway config (plain text, read via `builtins.readFile`
+  by `home/programs/sway.nix`; **not** Nix).
 - `home/programs/quickshell/config/` — **vendored upstream** (linux-retroism by diinki): the
   QML taskbar / start menu / app launcher. Treat it as a vendored dependency — keep local
   edits minimal and clearly marked so upstream stays mergeable.
-- `theme.nix` — design tokens (only partly wired up today; see `docs/ROADMAP.md`).
+- `theme.nix` — design tokens; the single source for sway/kitty/gtk theming (values still
+  mid-flip to the Win95 palette — see `docs/ROADMAP.md`).
 - `secrets/` — sops-nix encrypted. `assets/` — wallpapers. `docs/` — SETUP / SECRETS /
   REFERENCE / TROUBLESHOOTING / MAINTENANCE / ROADMAP.
 
@@ -64,7 +68,8 @@ live machine; **leave those to the owner.** Validate without activating (no sudo
   and the age key is **derived from `/etc/ssh/ssh_host_ed25519_key`** (see `.sops.yaml` and
   `modules/system/secrets.nix`). Never write plaintext secrets into the repo. If the machine
   is ever reinstalled, that host key **must be preserved** or every secret becomes
-  permanently undecryptable.
+  permanently undecryptable. Per-user age keys (`~/.config/sops/age/keys.txt` for each user)
+  are **separate and not derivable** — back those up too (see `docs/SECRETS.md`).
 - **`hardware-configuration.nix` is generated** by `nixos-generate-config` — don't hand-edit;
   regenerate it instead.
 - **Work in progress:** there is **no disk encryption yet**, and **theming is mid-migration**
@@ -74,7 +79,7 @@ live machine; **leave those to the owner.** Validate without activating (no sudo
 ## Safety / boundaries
 
 - **Don't commit or push unless asked.** When committing, this repo uses the owner's GitHub
-  noreply identity (`home/programs/git.nix`).
+  noreply identity (`home/personal.nix`).
 - Never commit `secrets/` plaintext, `.claude/settings.local.json`, `CLAUDE.local.md`, or
   `result*` build symlinks (see `.gitignore`).
 - Outward-facing or hard-to-reverse actions — `nixos-rebuild switch`, `git push`, disk

@@ -5,7 +5,7 @@
 #   - home/programs/kitty.nix     (terminal palette + padding)
 #   - home/programs/gtk.nix       (GTK + icon + cursor theme names)
 #
-# The Chicago95 re-skin (Stage 3) is a value swap *in this file*, not a hunt
+# The Chicago95 re-skin (Stage 5) is a value swap *in this file*, not a hunt
 # across the repo. Based on linux-retroism by diinki
 # (https://github.com/diinki/linux-retroism).
 
@@ -58,7 +58,7 @@
 
     # Monospace / terminal family. NOTE: kitty currently sets size only (not
     # family), so this is not yet wired to kitty; font unification lands in the
-    # Stage 3 re-skin.
+    # Stage 5 re-skin.
     mono = {
       family = "Maple Mono NF";
       size = 10;

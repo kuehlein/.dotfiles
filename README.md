@@ -2,7 +2,7 @@
 
 *Personal NixOS configuration for t490 (Lenovo ThinkPad T490)*
 
-A modular NixOS configuration using flakes and home-manager with Sway.
+A modular NixOS configuration using flakes and home-manager with SwayFX.
 
 ---
 
@@ -93,14 +93,20 @@ pactl set-sink-volume @DEFAULT_SINK@ <x>%
 │   └── packages/              # Custom packages (brave, witr)
 │
 ├── home/                      # Home-manager configurations
-│   ├── kuehlein.nix
-│   └── programs/
+│   ├── common.nix             # Neutral shared base
+│   ├── personal.nix           # kuehlein = common + identity
+│   ├── work.nix               # per-contract sandboxed profile
+│   ├── programs/
+│   └── packages/              # In-repo derivations (w95fa, chicago95-cursors)
 │
 ├── docs/                      # Documentation
 │   ├── SETUP.md               # Initial setup guide
 │   ├── SECRETS.md             # Secrets management guide
 │   ├── REFERENCE.md           # Nix commands reference
-│   └── TROUBLESHOOTING.md     # Common issues
+│   ├── TROUBLESHOOTING.md     # Common issues
+│   ├── MAINTENANCE.md         # Third-party package upkeep
+│   ├── ROADMAP.md             # Migration plan + status
+│   └── AUDIT.md               # Point-in-time code audit
 │
 ├── secrets/                   # Encrypted secrets (sops-nix)
 │   ├── secrets.yaml           # Encrypted secrets file
@@ -117,6 +123,8 @@ pactl set-sink-volume @DEFAULT_SINK@ <x>%
 - **[Secrets Management](docs/SECRETS.md)** - Managing secrets with sops-nix
 - **[Reference](docs/REFERENCE.md)** - Nix and NixOS commands
 - **[Troubleshooting](docs/TROUBLESHOOTING.md)** - Common issues and solutions
+- **[Maintenance](docs/MAINTENANCE.md)** - Third-party package upkeep
+- **[Roadmap](docs/ROADMAP.md)** - Migration plan and status
 
 ---
 
@@ -141,7 +149,7 @@ pactl set-sink-volume @DEFAULT_SINK@ <x>%
 ## System Information
 
 - **Host:** t490 (Lenovo ThinkPad T490)
-- **Window Manager:** Sway (Wayland)
+- **Window Manager:** SwayFX (Wayland)
 - **Terminal:** Kitty
 - **Shell:** Zsh
 - **Editor:** Neovim

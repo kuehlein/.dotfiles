@@ -6,6 +6,10 @@
   laceWalletID = "gafhhkghbfjjkeiendhlofajokpaflmk";
   protonPassID = "ghmbeldphafepmbegfdlkpapadhbakde";
 in {
+  # A managed policy is system-wide (Linux Brave reads only /etc/brave/...), so these
+  # force-installed extensions apply to EVERY user incl. contracts. Accepted: Brave profiles
+  # are per-user, so e.g. the Lace wallet on a contract is an empty wallet, not a leak of
+  # personal keys/funds (see docs/AUDIT.md L7).
   environment = {
     etc."brave/policies/managed/policies.json".text = builtins.toJSON {
       BraveRewardsDisabled = true;

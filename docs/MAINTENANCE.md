@@ -11,7 +11,7 @@ This document tracks maintenance considerations for third-party packages and for
 **Status as of May 2026:** Active maintenance
 
 ### Why We Use It
-SwayFX is a fork of Sway that adds visual effects (shadows, rounded corners, blur) to match the linux-retroism retro aesthetic. It's a drop-in replacement that uses the exact same configuration file as Sway.
+SwayFX is a fork of Sway that adds visual effects (shadows, rounded corners, blur). It's a drop-in replacement that uses the exact same configuration file as Sway. NOTE: the Chicago95 / Win95 migration (see `docs/ROADMAP.md`) will flatten these effects for the Win95 look — at which point reverting to vanilla Sway is worth reconsidering.
 
 ### Maintenance Risk Assessment
 - **Risk Level:** Low-Medium
@@ -30,7 +30,7 @@ If SwayFX becomes unmaintained or problematic:
    # To:     programs.sway.package = pkgs.sway;
    ```
 
-2. **Remove SwayFX-specific config** from `modules/programs/sway-config`:
+2. **Remove SwayFX-specific config** from `home/programs/sway-config`:
    ```bash
    # Remove these lines:
    shadows enable
@@ -62,15 +62,17 @@ If SwayFX is abandoned:
 
 ## Future Maintenance Items
 
-### Quickshell
-- **Status:** Active (check https://github.com/outfoxxed/quickshell)
-- **Risk:** Low (QML-based, stable API)
-- **Fallback:** Can revert to Waybar if needed (config preserved in git history)
+### Quickshell (taskbar / start menu / launcher)
+- **Status:** Active (check https://github.com/outfoxxed/quickshell). Our config is vendored
+  from the linux-retroism project (diinki) under `home/programs/quickshell/config/`.
+- **Risk:** Low (QML-based). The vendored config is being re-skinned to Chicago95 in the
+  migration; keep local edits minimal/marked so upstream stays mergeable.
 
-### Custom Themes
-- GTK theme: `ClassicPlatinumStreamlined` (local install in `~/.local/share/themes/`)
-- Icon theme: `RetroismIcons` (local install in `~/.local/share/icons/`)
-- These are static files and don't require upstream maintenance
+### Chicago95 theme (GTK / icons / cursor) + W95FA font
+- Packaged via Nix — no more `~/.local` hand-installs. `pkgs.chicago95` provides the GTK +
+  icon theme; in-repo derivations `home/packages/w95fa.nix` (W95FA UI font) and
+  `home/packages/chicago95-cursors.nix` (cursors lifted from the Chicago95 source) fill the
+  gaps. `home/programs/gtk.nix` wires them, reading theme/icon/cursor names from `theme.nix`.
 
 ---
 
@@ -94,6 +96,6 @@ If SwayFX is abandoned:
 ---
 
 ## Last Updated
-**Date:** May 14, 2026
+**Date:** December 5, 2026
 **Reviewer:** kuehlein
-**Status:** All packages active and maintained
+**Status:** Active; mid Chicago95 migration (see `docs/ROADMAP.md` + `docs/AUDIT.md`)

@@ -6,7 +6,7 @@
     # Default sops file for secrets
     defaultSopsFile = ../../secrets/secrets.yaml;
 
-    # Validate that sops can decrypt at build time
+    # Validate sops file *format* at eval time (not decryptability)
     validateSopsFiles = true;
 
     # Age key derived from SSH host key

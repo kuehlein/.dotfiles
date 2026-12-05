@@ -160,6 +160,10 @@ Both machines can now decrypt the secrets
 - **Use specific permissions** - `mode = "0400"` for read-only
 - **Set proper ownership** - assign secrets to the user that needs them
 - **Keep private keys safe** - they never leave the machine
+- **Back up the per-user age keys** - each user's `~/.config/sops/age/keys.txt` is NOT
+  derivable from anything (unlike the host key), so losing one makes that user's secrets
+  permanently undecryptable. Store them off-machine (e.g. a password manager). Required
+  before a reinstall, or you lose the ability to decrypt `personal.yaml` / `work.yaml`.
 - **Use machine-specific secrets** when appropriate
 
 ### ❌ Don't Do This
@@ -168,7 +172,8 @@ Both machines can now decrypt the secrets
 - **Don't share private keys** between machines
 - **Don't use `0777` permissions** on secrets
 - **Don't store secrets in plain text** anywhere in the repo
-- **Don't skip validation** - enable `validateSopsFiles = true` once you have real secrets
+- **Keep validation on** - `validateSopsFiles = true` is enabled; it checks sops-file
+  *format* at eval time (not decryptability), so it never risks a lockout
 
 ## Current Secrets
 
@@ -179,7 +184,7 @@ This configuration currently has the following secrets encrypted and managed:
 - **GitHub SSH Key** (`ssh.github.private` / `ssh.github.public`)
   - Private key restored to: `/home/kuehlein/.ssh/id_ed25519_github`
   - Public key restored to: `/home/kuehlein/.ssh/id_ed25519_github.pub`
-  - Used by: `home/programs/git.nix` for GitHub authentication
+  - Used by: `home/personal.nix` (the `programs.ssh` GitHub block) for authentication
   - See: `modules/system/secrets.nix` for configuration
 
 ### API Tokens
