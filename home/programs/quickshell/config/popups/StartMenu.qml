@@ -203,7 +203,7 @@ PopupWindow {
             id: mainFrame
             anchors.left: parent.left
             anchors.bottom: parent.bottom
-            width: 38 + 202
+            width: 44 + 202
             height: mainCol.implicitHeight + 6
             color: Config.colors.base
 
@@ -215,22 +215,35 @@ PopupWindow {
             Rectangle {
                 id: banner
                 anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                width: 38
+                width: 44
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Config.colors.accent } // navy
                     GradientStop { position: 1.0; color: "#1084d0" } // Win95 light-blue end
                 }
-                Text {
+                // "Nix OS" set in Libre Franklin (ITC Franklin Gothic revival =
+                // the Windows 95 logo face), reading bottom-to-top like the
+                // "Windows 95" banner: lighter "Nix", heavy "OS".
+                Row {
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 16
+                    anchors.bottomMargin: 18
                     anchors.horizontalCenter: parent.horizontalCenter
                     rotation: -90
                     transformOrigin: Item.Center
-                    textFormat: Text.RichText
-                    text: "Nix <b>OS</b>"
-                    font.family: fontMonaco.name
-                    font.pixelSize: 22
-                    color: "white"
+                    spacing: 7
+                    Text {
+                        text: "Nix"
+                        font.family: "Libre Franklin"
+                        font.weight: Font.Medium
+                        font.pixelSize: 22
+                        color: "white"
+                    }
+                    Text {
+                        text: "OS"
+                        font.family: "Libre Franklin"
+                        font.weight: Font.Black
+                        font.pixelSize: 22
+                        color: "white"
+                    }
                 }
             }
 

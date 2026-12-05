@@ -53,5 +53,12 @@ in
 
   # W95FA — the Windows 95 UI font (theme.nix `fonts.ui`), wired into GTK above
   # and into Sway via home/programs/sway.nix.
-  home.packages = [ w95fa ];
+  #
+  # Libre Franklin — OFL revival of ITC Franklin Gothic, the Windows 95 logo
+  # typeface; used for the "Nix OS" Start-menu banner (quickshell resolves it by
+  # family name via fontconfig).
+  home.packages = [
+    w95fa
+    pkgs.libre-franklin
+  ];
 }
