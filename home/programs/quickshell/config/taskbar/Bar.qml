@@ -97,6 +97,11 @@ Scope {
                     id: startMenu
                     menuWidth: 0 // opens at the far left, above the Start button
                     closeCallback: taskbar.closeAllPopups
+                    onRunRequested: {
+                        taskbar.closeAllPopups();
+                        appLauncher.openAppLauncher();
+                        root.currentPopup = Config.SystemPopup.AppLauncher;
+                    }
                 }
                 Popups.AppLauncher {
                     id: appLauncher

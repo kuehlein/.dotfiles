@@ -1,422 +1,396 @@
 import Quickshell
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls.Basic
 
 import ".."
+import "../utils" as Utils
 
-/* NOTE:
-*  This entire module is quite a mess, and is likely going to get a complete re-write.
-*  I'm experimenting with creating the entire window frame/designs with SVG in order to
-*  skip the need of creating everything out of rectangles and borders.
-*/
+/* [nixos fork] Win95 Start menu.
+ *
+ * Replaces the upstream "Your Computer" info panel with a real cascading Start
+ * menu: a vertical "Nix OS" banner, a main column (Programs ▸, Run…, Settings,
+ * Shut Down ▸), and hover-opened submenus to the right. Programs cascades into
+ * apps grouped by freedesktop category (from Utils.AppSearch); Shut Down into
+ * Log Out / Lock / Reboot / Shut Down.
+ *
+ * Opening-upward from the bottom-left bar is handled by the anchor below; the
+ * whole popup is oversized + transparent, with content pinned to the
+ * bottom-left and submenus extending up/right inside it. Click-outside closes
+ * via the bar's overlay; clicks on empty popup area close via the backing
+ * MouseArea; clicks on menu columns are eaten.
+ */
 PopupWindow {
     id: root
 
     property int menuWidth: 0
     property var closeCallback: function () {}
+    signal runRequested()
+
+    // Cascade state.
+    property var programs: []
+    property string openL1: "" // "", "programs", "shutdown"
+    property string openCat: "" // selected Programs category
+    property real l1Y: 0 // submenu top (menuArea coords), from the hovered L1 item
+    property real l2Y: 0 // apps-submenu top, from the hovered category item
+
     anchor.window: taskbar
     anchor.rect.x: menuWidth
     anchor.rect.y: -implicitHeight // open upward (taskbar is at the bottom)
-    implicitWidth: 480
-    implicitHeight: 276
+    implicitWidth: 700
+    implicitHeight: 470
     color: "transparent"
 
-    Rectangle {
-        id: frame
-        opacity: 0
+    function appsFor(cat) {
+        for (var i = 0; i < programs.length; i++)
+            if (programs[i].category === cat)
+                return programs[i].apps;
+        return [];
+    }
+    function clampY(v, h) {
+        return Math.max(0, Math.min(v, menuArea.height - h));
+    }
+
+    /*=== Inline building blocks ===*/
+
+    // Raised (or sunken) 2-tone Win95 bevel over the parent.
+    component Raised: Item {
+        id: rz
+        property bool sunken: false
+        property int bw: 2
+        property color tl: sunken ? Config.colors.shadow : Config.colors.highlight
+        property color br: sunken ? Config.colors.highlight : Config.colors.shadow
         anchors.fill: parent
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: rz.bw
+            color: rz.tl
+        }
+        Rectangle {
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+            width: rz.bw
+            color: rz.tl
+        }
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: rz.bw
+            color: rz.br
+        }
+        Rectangle {
+            anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+            width: rz.bw
+            color: rz.br
+        }
+    }
+
+    // Etched Win95 menu separator.
+    component Sep: Item {
+        Layout.fillWidth: true
+        implicitHeight: 8
+        Rectangle {
+            y: 3
+            anchors { left: parent.left; right: parent.right }
+            height: 1
+            color: Config.colors.shadow
+        }
+        Rectangle {
+            y: 4
+            anchors { left: parent.left; right: parent.right }
+            height: 1
+            color: Config.colors.highlight
+        }
+    }
+
+    // One menu row: icon (image or glyph) + label + optional cascade arrow,
+    // navy/white highlight on hover.
+    component MenuItem: Item {
+        id: mi
+        property string label: ""
+        property string glyph: ""
+        property string img: ""
+        property bool cascade: false
+        property bool hovered: hh.hovered
+        signal triggered()
+
+        Layout.fillWidth: true
+        implicitHeight: 24
+
+        Rectangle {
+            anchors.fill: parent
+            color: mi.hovered ? Config.colors.accent : "transparent"
+        }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 6
+            anchors.rightMargin: 4
+            spacing: 8
+            Image {
+                visible: mi.img !== ""
+                source: mi.img
+                sourceSize.width: 16
+                sourceSize.height: 16
+                Layout.preferredWidth: 16
+                Layout.preferredHeight: 16
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+            }
+            Text {
+                visible: mi.img === "" && mi.glyph !== ""
+                text: mi.glyph
+                font.family: iconFont.name
+                font.pixelSize: 16
+                color: mi.hovered ? Config.colors.highlight : Config.colors.text
+                Layout.preferredWidth: 16
+                horizontalAlignment: Text.AlignHCenter
+            }
+            Text {
+                text: mi.label
+                font.family: fontMonaco.name
+                font.pixelSize: 14
+                color: mi.hovered ? Config.colors.highlight : Config.colors.text
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+            }
+            Text {
+                visible: mi.cascade
+                text: "" // chevron_right
+                font.family: iconFont.name
+                font.pixelSize: 16
+                color: mi.hovered ? Config.colors.highlight : Config.colors.text
+            }
+        }
+        HoverHandler {
+            id: hh
+        }
+        TapHandler {
+            onTapped: mi.triggered()
+        }
+    }
+
+    // A bevelled menu column; children go in its ColumnLayout. Eats its own
+    // clicks so only empty popup area closes the menu.
+    component MenuColumn: Rectangle {
+        id: colRoot
+        default property alias _content: colLayout.data
         color: Config.colors.base
-        layer.enabled: true
+        implicitWidth: 206
+        implicitHeight: colLayout.implicitHeight + 6
+        MouseArea {
+            anchors.fill: parent
+        }
+        Raised {}
+        ColumnLayout {
+            id: colLayout
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            anchors.margins: 3
+            spacing: 0
+        }
+    }
 
-        property int topOffset: 20
+    /*=== Menu ===*/
+    Item {
+        id: menuArea
+        anchors.fill: parent
+        opacity: 0
 
-        PopupWindowFrame {
-            id: startMenuFrame
-            windowTitle: "Your Computer"
-            windowTitleIcon: "\ue30c"
-            windowTitleDecorationWidth: 150
-            Item {
-                id: content
-                anchors.fill: startMenuFrame
-                anchors.margins: 18
-                anchors.topMargin: frame.topOffset + 18
+        // Click on empty popup area closes everything.
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.closeCallback()
+        }
 
-                ColumnLayout {
-                    spacing: 8
-                    RowLayout {
-                        spacing: 8
-                        implicitWidth: content.width
+        // Banner + main column, pinned bottom-left.
+        Rectangle {
+            id: mainFrame
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            width: 38 + 202
+            height: mainCol.implicitHeight + 6
+            color: Config.colors.base
 
-                        Item {
-                            implicitWidth: 150
-                            implicitHeight: 150
-                            Image {
-                                asynchronous: true
-                                anchors.fill: parent
-                                source: Config.settings.systemProfileImageSource
-                                fillMode: Image.PreserveAspectCrop
-                                clip: true
-                            }
+            MouseArea {
+                anchors.fill: parent
+            }
+            Raised {}
 
-                            Rectangle {
-                                anchors.fill: parent
-                                color: "transparent"
-                                border.color: Config.colors.outline
-                                border.width: 1
-                            }
-                        }
-                        Item {
-                            id: headerContent
-                            Layout.fillWidth: true
-                            implicitHeight: 150
-                            Rectangle {
-                                anchors.fill: parent
-                                color: "transparent"
-                                border.color: Config.colors.outline
-                                border.width: 1
-                            }
+            Rectangle {
+                id: banner
+                anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                width: 38
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Config.colors.accent } // navy
+                    GradientStop { position: 1.0; color: "#1084d0" } // Win95 light-blue end
+                }
+                Text {
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 16
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    rotation: -90
+                    transformOrigin: Item.Center
+                    textFormat: Text.RichText
+                    text: "Nix <b>OS</b>"
+                    font.family: fontMonaco.name
+                    font.pixelSize: 22
+                    color: "white"
+                }
+            }
 
-                            Item {
-                                anchors.fill: parent
-                                anchors.margins: 8
-                                ColumnLayout {
-                                    spacing: 8
+            ColumnLayout {
+                id: mainCol
+                anchors { left: banner.right; right: parent.right; top: parent.top }
+                anchors.margins: 3
+                spacing: 0
 
-                                    RowLayout {
-                                        spacing: 8
-                                        Text {
-                                            font.family: iconFont.name
-                                            font.pixelSize: 16
-                                            text: "\ue161"
-                                            color: Config.colors.text
-                                        }
-                                        Text {
-                                            font.family: fontMonaco.name
-                                            font.pixelSize: 14
-                                            text: Config.settings.systemDetails.osName
-                                            color: Config.colors.text
-                                        }
-                                    }
-                                    RowLayout {
-                                        spacing: 8
-                                        Text {
-                                            font.family: iconFont.name
-                                            font.pixelSize: 16
-                                            text: "\ue394"
-                                            color: Config.colors.text
-                                        }
-                                        Text {
-                                            font.family: fontMonaco.name
-                                            font.pixelSize: 14
-                                            text: Config.settings.systemDetails.osVersion
-                                            color: Config.colors.text
-                                        }
-                                    }
-                                    RowLayout {
-                                        spacing: 8
-                                        Text {
-                                            font.family: iconFont.name
-                                            font.pixelSize: 16
-                                            text: "\uf7a3"
-                                            color: Config.colors.text
-                                        }
-                                        Text {
-                                            font.family: fontMonaco.name
-                                            font.pixelSize: 14
-                                            text: Config.settings.systemDetails.ram
-                                            color: Config.colors.text
-                                        }
-                                    }
-                                    RowLayout {
-                                        spacing: 8
-                                        Text {
-                                            font.family: iconFont.name
-                                            font.pixelSize: 16
-                                            text: "\ue322"
-                                            color: Config.colors.text
-                                        }
-                                        Text {
-                                            font.family: fontMonaco.name
-                                            font.pixelSize: 14
-                                            text: Config.settings.systemDetails.cpu
-                                            color: Config.colors.text
-                                        }
-                                    }
-                                    RowLayout {
-                                        spacing: 8
-                                        Text {
-                                            font.family: iconFont.name
-                                            font.pixelSize: 16
-                                            text: "\ue2ac"
-                                            color: Config.colors.text
-                                        }
-
-                                        Text {
-                                            font.family: fontMonaco.name
-                                            font.pixelSize: 14
-                                            text: Config.settings.systemDetails.gpu
-                                            color: Config.colors.text
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                MenuItem {
+                    label: "Programs"
+                    glyph: ""
+                    cascade: true
+                    onHoveredChanged: if (hovered) {
+                        root.openL1 = "programs";
+                        root.openCat = "";
+                        root.l1Y = mapToItem(menuArea, 0, 0).y;
                     }
-                    RowLayout {
-                        spacing: 8
-                        implicitWidth: content.width
-
-                        Item {
-                            implicitWidth: 150
-                            implicitHeight: 60
-                            Rectangle {
-                                anchors.fill: parent
-                                color: "transparent"
-                                border.color: Config.colors.outline
-                                border.width: 1
-                            }
-                        }
-
-                        Item {
-                            Layout.fillWidth: true
-                            implicitHeight: 60
-                            Layout.leftMargin: 1
-                            RowLayout {
-                                spacing: 14
-
-                                Button {
-                                    id: filesButton
-                                    implicitHeight: 60
-                                    implicitWidth: 60
-
-                                    onClicked: () => {
-                                        Quickshell.execDetached(Config.settings.execCommands.files);
-                                        root.closeCallback();
-                                    }
-
-                                    background: Rectangle {
-                                        anchors.fill: parent
-                                        color: Config.colors.outline
-                                        opacity: mouse0.hovered ? (0.2 + (filesButton.pressed ? 0.2 : 0.0)) : 0.1
-                                        border.width: 1
-                                    }
-                                    NewBorder {
-                                        commonBorderWidth: 2
-                                        commonBorder: false
-                                        lBorderwidth: 2
-                                        rBorderwidth: 2
-                                        tBorderwidth: 2
-                                        bBorderwidth: 2
-                                        zValue: -1
-                                        borderColor: Config.colors.shadow
-                                    }
-                                    NewBorder {
-                                        commonBorderWidth: 2
-                                        commonBorder: false
-                                        lBorderwidth: 2
-                                        rBorderwidth: 0
-                                        tBorderwidth: 2
-                                        bBorderwidth: 0
-                                        zValue: -1
-                                        opacity: 0.8
-                                        borderColor: Config.colors.highlight
-                                    }
-                                    Text {
-                                        anchors.centerIn: parent
-                                        font.family: iconFont.name
-                                        font.pixelSize: 48
-                                        opacity: 0.4
-                                        color: Config.colors.text
-                                        text: "\ue2c7"
-                                    }
-                                    HoverHandler {
-                                        id: mouse0
-                                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                        cursorShape: Qt.PointingHandCursor
-                                    }
-                                }
-                                Button {
-                                    id: terminalButton
-                                    implicitHeight: 60
-                                    implicitWidth: 60
-
-                                    onClicked: () => {
-                                        Quickshell.execDetached(Config.settings.execCommands.terminal);
-                                        root.closeCallback();
-                                    }
-
-                                    background: Rectangle {
-                                        anchors.fill: parent
-                                        color: Config.colors.outline
-                                        opacity: mouse.hovered ? (0.2 + (terminalButton.pressed ? 0.2 : 0.0)) : 0.1
-                                        border.width: 1
-                                    }
-                                    NewBorder {
-                                        commonBorderWidth: 2
-                                        commonBorder: false
-                                        lBorderwidth: 2
-                                        rBorderwidth: 2
-                                        tBorderwidth: 2
-                                        bBorderwidth: 2
-                                        zValue: -1
-                                        borderColor: Config.colors.shadow
-                                    }
-                                    NewBorder {
-                                        commonBorderWidth: 2
-                                        commonBorder: false
-                                        lBorderwidth: 2
-                                        rBorderwidth: 0
-                                        tBorderwidth: 2
-                                        bBorderwidth: 0
-                                        zValue: -1
-                                        opacity: 0.8
-                                        borderColor: Config.colors.highlight
-                                    }
-                                    Text {
-                                        anchors.centerIn: parent
-                                        font.family: iconFont.name
-                                        font.pixelSize: 48
-                                        opacity: 0.4
-                                        color: Config.colors.text
-                                        text: "\ueb8e"
-                                    }
-                                    HoverHandler {
-                                        id: mouse
-                                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                        cursorShape: Qt.PointingHandCursor
-                                    }
-                                }
-                                Button {
-                                    id: settingsButton
-                                    implicitHeight: 60
-                                    implicitWidth: 60
-
-                                    onClicked: () => {
-                                        Config.openSettingsWindow = true;
-                                        root.closeCallback();
-                                    }
-
-                                    background: Rectangle {
-                                        anchors.fill: parent
-                                        color: Config.colors.outline
-                                        opacity: mouse2.hovered ? (0.2 + (settingsButton.pressed ? 0.2 : 0.0)) : 0.1
-                                        border.width: 1
-                                    }
-                                    NewBorder {
-                                        commonBorderWidth: 2
-                                        commonBorder: false
-                                        lBorderwidth: 2
-                                        rBorderwidth: 2
-                                        tBorderwidth: 2
-                                        bBorderwidth: 2
-                                        zValue: -1
-                                        borderColor: Config.colors.shadow
-                                    }
-                                    NewBorder {
-                                        commonBorderWidth: 2
-                                        commonBorder: false
-                                        lBorderwidth: 2
-                                        rBorderwidth: 0
-                                        tBorderwidth: 2
-                                        bBorderwidth: 0
-                                        zValue: -1
-                                        opacity: 0.8
-                                        borderColor: Config.colors.highlight
-                                    }
-                                    Text {
-                                        anchors.centerIn: parent
-                                        font.family: iconFont.name
-                                        font.pixelSize: 48
-                                        opacity: 0.4
-                                        color: Config.colors.text
-                                        text: "\ue8b8"
-                                    }
-                                    HoverHandler {
-                                        id: mouse2
-                                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                        cursorShape: Qt.PointingHandCursor
-                                    }
-                                }
-                                Button {
-                                    id: powerButton
-                                    implicitHeight: 60
-                                    implicitWidth: 60
-
-                                    onClicked: () => {
-                                        root.closeCallback();
-                                    }
-
-                                    background: Rectangle {
-                                        anchors.fill: parent
-                                        color: Config.colors.outline
-                                        opacity: mouse3.hovered ? (0.2 + (powerButton.pressed ? 0.2 : 0.0)) : 0.1
-                                        border.width: 1
-                                    }
-                                    NewBorder {
-                                        commonBorderWidth: 2
-                                        commonBorder: false
-                                        lBorderwidth: 2
-                                        rBorderwidth: 2
-                                        tBorderwidth: 2
-                                        bBorderwidth: 2
-                                        zValue: -1
-                                        borderColor: Config.colors.shadow
-                                    }
-                                    NewBorder {
-                                        commonBorderWidth: 2
-                                        commonBorder: false
-                                        lBorderwidth: 2
-                                        rBorderwidth: 0
-                                        tBorderwidth: 2
-                                        bBorderwidth: 0
-                                        zValue: -1
-                                        opacity: 0.8
-                                        borderColor: Config.colors.highlight
-                                    }
-                                    Text {
-                                        anchors.centerIn: parent
-                                        font.family: iconFont.name
-                                        font.pixelSize: 48
-                                        opacity: 0.4
-                                        color: Config.colors.text
-                                        text: "\uf418"
-                                    }
-                                    HoverHandler {
-                                        id: mouse3
-                                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                        cursorShape: Qt.PointingHandCursor
-                                    }
-                                }
-                            }
-                        }
+                }
+                MenuItem {
+                    label: "Run…"
+                    glyph: ""
+                    onHoveredChanged: if (hovered)
+                        root.openL1 = "";
+                    onTriggered: root.runRequested()
+                }
+                MenuItem {
+                    label: "Settings"
+                    glyph: ""
+                    onHoveredChanged: if (hovered)
+                        root.openL1 = "";
+                    onTriggered: {
+                        Config.openSettingsWindow = true;
+                        root.closeCallback();
+                    }
+                }
+                Sep {}
+                MenuItem {
+                    label: "Shut Down…"
+                    glyph: ""
+                    cascade: true
+                    onHoveredChanged: if (hovered) {
+                        root.openL1 = "shutdown";
+                        root.openCat = "";
+                        root.l1Y = mapToItem(menuArea, 0, 0).y;
                     }
                 }
             }
         }
 
-        /*=== Animations ===*/
-        OpacityAnimator {
-            id: openAnimation
-            target: frame
-            from: 0
-            to: 1
-            duration: 140
-            easing.type: Easing.OutCubic
+        // Programs → categories.
+        MenuColumn {
+            id: catCol
+            visible: root.openL1 === "programs"
+            x: mainFrame.width
+            y: root.clampY(root.l1Y, height)
+            Repeater {
+                model: root.programs
+                MenuItem {
+                    required property var modelData
+                    label: modelData.category
+                    img: Quickshell.iconPath("folder", true)
+                    glyph: ""
+                    cascade: true
+                    onHoveredChanged: if (hovered) {
+                        root.openCat = modelData.category;
+                        root.l2Y = mapToItem(menuArea, 0, 0).y;
+                    }
+                }
+            }
         }
-        OpacityAnimator {
-            id: closeAnimation
-            target: frame
-            from: 1
-            to: 0
-            duration: 80
-            easing.type: Easing.InOutQuad
-            onFinished: root.visible = false
+
+        // Category → apps.
+        MenuColumn {
+            id: appCol
+            visible: root.openL1 === "programs" && root.openCat !== ""
+            implicitWidth: 230
+            x: mainFrame.width + catCol.width
+            y: root.clampY(root.l2Y, height)
+            Repeater {
+                model: root.appsFor(root.openCat)
+                MenuItem {
+                    required property var modelData
+                    label: modelData.name
+                    img: Utils.AppSearch.iconFor(modelData.icon)
+                    glyph: ""
+                    onTriggered: {
+                        modelData.execute();
+                        root.closeCallback();
+                    }
+                }
+            }
         }
+
+        // Shut Down submenu.
+        MenuColumn {
+            id: powerCol
+            visible: root.openL1 === "shutdown"
+            implicitWidth: 170
+            x: mainFrame.width
+            y: root.clampY(root.l1Y, height)
+            MenuItem {
+                label: "Log Out"
+                glyph: ""
+                onTriggered: {
+                    Quickshell.execDetached(["swaymsg", "exit"]);
+                    root.closeCallback();
+                }
+            }
+            MenuItem {
+                label: "Lock"
+                glyph: ""
+                onTriggered: {
+                    Quickshell.execDetached(["swaylock", "-f"]);
+                    root.closeCallback();
+                }
+            }
+            MenuItem {
+                label: "Reboot"
+                glyph: ""
+                onTriggered: {
+                    Quickshell.execDetached(["systemctl", "reboot"]);
+                    root.closeCallback();
+                }
+            }
+            MenuItem {
+                label: "Shut Down"
+                glyph: ""
+                onTriggered: {
+                    Quickshell.execDetached(["systemctl", "poweroff"]);
+                    root.closeCallback();
+                }
+            }
+        }
+    }
+
+    /*=== Animations ===*/
+    OpacityAnimator {
+        id: openAnimation
+        target: menuArea
+        from: 0
+        to: 1
+        duration: 120
+        easing.type: Easing.OutCubic
+    }
+    OpacityAnimator {
+        id: closeAnimation
+        target: menuArea
+        from: 1
+        to: 0
+        duration: 80
+        easing.type: Easing.InOutQuad
+        onFinished: root.visible = false
     }
 
     function openStartMenu() {
         root.visible = true;
+        root.openL1 = "";
+        root.openCat = "";
+        root.programs = Utils.AppSearch.programsByCategory();
         openAnimation.start();
     }
 
