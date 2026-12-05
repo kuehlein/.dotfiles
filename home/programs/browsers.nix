@@ -8,8 +8,8 @@
     package = pkgs.brave;
   };
 
-  # Tell websites to prefer dark mode (independent of GTK theme)
-  dconf.settings."org/gnome/desktop/interface" = {
-    color-scheme = "prefer-dark";
-  };
+  # Brave forces its own dark mode via the flags above. We deliberately do NOT
+  # set org.gnome.desktop.interface `color-scheme = prefer-dark` here: that key is
+  # libadwaita's/GTK4's dark-light switch and would fight the light Chicago95 GTK
+  # theme (it's not "independent of the GTK theme" — it IS the theme signal).
 }

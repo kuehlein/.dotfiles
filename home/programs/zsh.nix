@@ -11,10 +11,6 @@
     };
 
     shellAliases = {
-      # Bluetooth
-      headphones = "bluetoothctl connect 38:18:4C:19:92:DE";
-      headphones-off = "bluetoothctl disconnect 38:18:4C:19:92:DE";
-
       # Git
       g = "git";
       ga = "git add";

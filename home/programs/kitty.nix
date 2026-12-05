@@ -20,7 +20,7 @@ in {
       # Font
       font_size = 11;
 
-      # Remote control (used by shell wrappers e.g. `present`)
+      # Remote control (used by shell wrappers e.g. `presenterm`)
       allow_remote_control = "yes";
 
       # Opacity

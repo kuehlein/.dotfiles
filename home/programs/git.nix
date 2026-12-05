@@ -4,27 +4,8 @@
     settings = {
       core.editor = "nvim";
       init.defaultBranch = "main";
-      url."ssh://git@github.com/".insteadOf = [
-        "https://github.com/"
-        "gh:"
-        "github:"
-      ];
-      # user.name / user.email are per-user — set in personal.nix / work.nix.
-    };
-  };
-
-  programs.ssh = {
-    enable = true;
-    settings = {
-      "github.com" = {
-        hostname = "github.com";
-        user = "git";
-        # SSH key is managed by sops-nix and placed at this location
-        # See: modules/system/secrets.nix
-        identityFile = "~/.ssh/id_ed25519_github";
-        identitiesOnly = true;
-        addKeysToAgent = "yes"; # cache the key in the agent on first use
-      };
+      # user.name/email and the GitHub SSH setup are per-user (see personal.nix),
+      # so contracts aren't forced onto a key path only kuehlein provisions.
     };
   };
 }
