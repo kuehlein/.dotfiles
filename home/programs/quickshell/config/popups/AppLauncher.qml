@@ -26,7 +26,7 @@ PopupWindow {
     // to move their mouse cursor to it; the mess is necessary.
     anchor.window: taskbar
     anchor.rect.x: Screen.width / 2 - menuWidth / 2
-    anchor.rect.y: parentWindow.implicitHeight
+    anchor.rect.y: -implicitHeight // open upward (taskbar is at the bottom)
     implicitWidth: taskbar.width
     implicitHeight: screenHeight - parentWindow.implicitHeight - 4
     color: "transparent"

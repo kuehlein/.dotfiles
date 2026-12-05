@@ -17,7 +17,7 @@ PopupWindow {
     property var closeCallback: function () {}
     anchor.window: taskbar
     anchor.rect.x: menuWidth
-    anchor.rect.y: parentWindow.implicitHeight
+    anchor.rect.y: -implicitHeight // open upward (taskbar is at the bottom)
     implicitWidth: 480
     implicitHeight: 276
     color: "transparent"

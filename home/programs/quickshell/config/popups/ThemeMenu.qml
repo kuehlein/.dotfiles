@@ -16,7 +16,7 @@ PopupWindow {
     property int menuWidth: 0
     anchor.window: taskbar
     anchor.rect.x: menuWidth
-    anchor.rect.y: parentWindow.implicitHeight
+    anchor.rect.y: -implicitHeight // open upward (taskbar is at the bottom)
     implicitWidth: 600
     implicitHeight: 182
     color: "transparent"

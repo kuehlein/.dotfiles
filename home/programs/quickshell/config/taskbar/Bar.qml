@@ -21,8 +21,9 @@ Scope {
                 WlrLayershell.layer: WlrLayer.Bottom
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
+                // LOCAL EDIT (Chicago95): taskbar at the BOTTOM, like Win95.
                 anchors {
-                    top: true
+                    bottom: true
                     left: true
                     right: true
                 }
@@ -204,12 +205,43 @@ Scope {
 
                 /*=== ============================= ===*/
 
+                /*=== Clock (far right, sunken frame) — Win95 ===*/
+                Item {
+                    id: clockArea
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    height: parent.height - 8
+                    width: clock.width + 20
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.bottomMargin: -2
+                        color: "transparent"
+                        Rectangle {
+                            anchors.fill: parent
+                            color: Config.colors.shadow
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            color: "transparent"
+                            border.width: 1
+                            z: -5
+                            anchors.margins: -1
+                            anchors.bottomMargin: 1
+                        }
+                    }
+                    ClockWidget {
+                        id: clock
+                        anchors.centerIn: parent
+                    }
+                }
+
                 /*=== System Tray & Background for it ===*/
                 Item {
                     id: test
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: parent.right
-                    anchors.rightMargin: 12
+                    anchors.right: clockArea.left
+                    anchors.rightMargin: 6
                     height: parent.height - 8
                     width: sysTray.width + 18
                     Rectangle {
