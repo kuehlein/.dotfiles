@@ -1,6 +1,6 @@
 # Roadmap: cleanup, security, work/personal separation, and Chicago95
 
-*Status: Stages 0–4 done + the 2026-12-05 audit applied (see `docs/AUDIT.md`); Chicago95 flip (5–6) next. Last updated 2026-12-05.*
+*Status: Stages 0–5 done (the Chicago95 flip is live, pending the owner's `switch`); Stage 6 polish + the security capstone next. Last updated 2026-12-05.*
 
 Five intertwined efforts, staged so **every stage builds, boots, and is independently revertible**:
 
@@ -36,7 +36,7 @@ Five intertwined efforts, staged so **every stage builds, boots, and is independ
 | 3 | **Chicago95 hand-installed in `~/.local`** (outside Nix); `gtk.nix` selects `ClassicPlatinumStreamlined` | 🟠 | → Stage 4 |
 | 4 | Three competing ssh-agents | 🟠 | ✅ Stage 0 |
 | 5 | Dead code (waybar/wofi, vendored dev-flake) | 🟡 | ✅ Stage 0 |
-| 6 | Quickshell `settings.json` upstream placeholders | 🟡 | parked → Stage 5 |
+| 6 | Quickshell `settings.json` upstream placeholders | 🟡 | `currentTheme` set (S5); sysinfo/profile-image → backlog |
 | 7 | No volume/brightness/media keybinds | 🟡 | ✅ Stage 0 |
 | 8 | No Nix GC/optimise; `noto-cjk` only transitive; phantom Terminus | 🟡 | ✅ Stage 0 |
 | 9 | Outputs hardcoded in `sway-config` (no docking/hotplug) | 🟢 | → Stage 2 (kanshi) |
@@ -96,10 +96,10 @@ theme.nix (Win95 tokens)  ─┬─→ sway colors/font/gaps/borders   (home-man
 | UI font | **W95FA** (OFL TTF — package it) | HiDPI-safe MS Sans Serif revival. |
 | Terminal font | Chicago95 **Less/More Perfect DOS VGA** | |
 | Cursor | **Chicago95 Standard Cursors** (from source) | |
-| Panel / Start menu | **keep Quickshell** (vendored linux-retroism) | Draws 3D bevels already. ⚠️ its palette + fonts are **hand-coded QML copied verbatim** — NOT driven by `theme.nix` (AUDIT H3). Stage 5 must build a `theme.nix`→Quickshell bridge (generate the `chicago95` palette/fonts), not hand-edit QML. |
-| Window chrome | sway `client.focused #000080 #c0c0c0 #ffffff …`, thin border | Tiling-native; solid navy (no gradient — authentic). |
-| Compositor fx | **SwayFX: disable** shadows/blur/corner_radius/dim | Flat Win95 look. Needs an fx on/off token in `theme.nix` (AUDIT L12). If ALL fx go, reconsider reverting to vanilla Sway (SwayFX would then earn nothing). |
-| App dark mode | global `color-scheme = prefer-dark` (`browsers.nix`) | Drives dark Brave chrome **and** dark GTK4/libadwaita. Lean: light Win95 desktop + dark apps/browser — see Stage 5 (AUDIT M4). |
+| Panel / Start menu | **keep Quickshell** (vendored linux-retroism) | Draws 3D bevels already. ✅ H3 resolved: `quickshell/default.nix` generates `chicago95-theme.json` + places W95FA from `theme.nix`; `Config.qml` loads them via marked `FileView`s (upstream-mergeable), not hand-edited palette/fonts. |
+| Window chrome | sway `client.focused #c0c0c0 …`, thin border | ✅ Tiling-native silver frame (Chicago95 `border_color`); navy is the titlebar, which we don't render, so the focused frame is silver, unfocused dimmed gray. |
+| Compositor fx | **vanilla Sway** (no SwayFX) | ✅ The flat Win95 look needs no shadows/blur/rounding, so SwayFX earned nothing — reverted to vanilla Sway rather than adding an fx on/off token. |
+| App dark mode | global `color-scheme = prefer-dark` (`gtk.nix` + `programs.dconf`) | ✅ Light Win95 desktop + dark apps. Drives dark GTK4/libadwaita **and** dark Brave ("follow system"). The preference lands only because the dconf backend is enabled (AUDIT M4 root cause). |
 | Notifications | **swaync** (GTK CSS → beveled dialog) | |
 | Login | **greetd + ReGreet** | Set up + themed in Stage 6 (currently `ly`). |
 | Boot splash | `boot.plymouth.theme = "Chicago95"` (from source) | |
@@ -136,28 +136,38 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
   - [x] 3c (`2395d96`): per-user age keys (kuehlein + work) + `.sops.yaml` rules (`secrets.yaml`→host, `personal.yaml`→kuehlein, `work.yaml`→work); `docs/SECRETS.md` documents the model. **`secrets.yaml` left on the host key** (not split/re-keyed → zero risk to the GitHub key). No per-user secret deployed yet — lighting one up is a documented ~5-min job (user-key/HM vs host-key/system), deferred so we don't build empty pipelines or risk `switch`.
   - [ ] Moved out of Stage 3: **greetd + ReGreet** login picker + themed login → **Stage 6** (cosmetic; `ly` already picks a user by name). `services.flatpak` (tier-3 sandboxed apps) → optional, only if a contract needs it. Subtle work-session accent → fold into Chicago95 (Stage 5) if wanted.
 - **Stage 4 — Package Chicago95 via Nix** ✅ built (`3bc6f9c`): `pkgs.chicago95` (base, 3.0.1) for the GTK + icon theme; small in-repo derivations for **W95FA** (`home/packages/w95fa.nix`, OFL, woff→otf) and **Chicago95 cursors** (`chicago95-cursors.nix`, lifted from the package's own `src`). `gtk.nix` reads theme/icon/cursor *names* from `theme.nix`; Quickshell icons → Chicago95; **all `~/.local` hand-installs removed**. *Deferred/optional:* sounds, Plymouth, wallpapers. Base Chicago95 chosen over the non-reproducible "ClassicPlatinumStreamlined". Needs `switch` to apply.
-- **Stage 5 — Flip to Chicago95** (the visual reveal). The 2026-12-05 audit (`docs/AUDIT.md`)
-  showed this is **not a pure `theme.nix` value-swap** — several surfaces need structural wiring:
-  - `theme.nix`: flip `colors` → Win95 palette (§3), `fonts.ui`/`fonts.mono` → W95FA + DOS VGA,
-    and add an `effects.enable` (fx on/off) token (AUDIT L12, L16).
-  - **Quickshell**: build a `theme.nix`→panel bridge — generate the `chicago95` palette + fonts
-    (substituteAll / a generated JSON the QML reads) rather than hand-editing QML; bundle W95FA
-    into `config/fonts`; set `settings.json currentTheme`; fix the placeholder sysinfo /
-    profile-image and strip user-visible retroism branding (AUDIT H3, N4–N6).
-  - **GTK / cursor / Qt**: wire `gtk.font` from `theme.nix`; set `home.pointerCursor.sway.enable`
-    (or emit `seat * xcursor_theme`) so the cursor reaches Sway reliably (AUDIT M7); add the GTK4
-    `@import` for plain GTK4 (AUDIT M13); add the `qt` module — **verify the Qt route first** (M12).
-  - **kitty**: drive `font_family`/`font_size` from `theme.nix`; sane ANSI palette (AUDIT M6, L16).
-  - **sway**: Win95 `client.*` navy/silver borders; disable SwayFX fx via the new token.
-  - **Light-vs-dark decision:** the Win95 look is light, but the global `color-scheme = prefer-dark`
-    (in `browsers.nix`, for dark Brave) also darkens GTK4/libadwaita. **Current lean: light Win95
-    desktop + dark apps/browser** (keep the dark app preference; light GTK2/3 chrome) — confirm at
-    flip. Fully-light alternative: decouple Brave via its own Appearance→Dark and drop the key (M4).
-  - Applies to both users via `common.nix`; `work` can get a tinted accent.
+- **Stage 5 — Flip to Chicago95** (the visual reveal) ✅ **done** (`30285e5`, `49a7221`,
+  `13de1a5` + the font/border follow-up). The 2026-12-05 audit showed this was **not a pure
+  value-swap** — the structural wiring is now in place:
+  - `theme.nix`: `colors` → Win95 16-color VGA palette (§3); `fonts.ui` → W95FA, `fonts.mono`
+    → More Perfect DOS VGA; dead SwayFX shadow tokens removed (AUDIT L16).
+  - **Quickshell** (AUDIT H3): `quickshell/default.nix` generates `chicago95-theme.json` + places
+    W95FA from `theme.nix`; `Config.qml` loads both via marked, additive `FileView`s (the
+    upstream "add to the themes list" extension point — stays mergeable); `settings.json`
+    `currentTheme = "chicago95"`; `shell.qml` FontLoaders repointed Monaco/Charcoal → W95FA.
+  - **GTK / cursor**: `gtk.font` from `theme.nix`; cursor reaches Sway via a generated
+    `seat * xcursor_theme` line (AUDIT M7 — the `pointerCursor.sway.enable` option clashes with
+    our `config = null`, so we emit the line directly).
+  - **kitty**: `font_family`/`font_size` from `theme.nix`; standard-order VGA ANSI; black MS-DOS
+    screen (AUDIT M6, L16).
+  - **sway**: thin silver/gray `client.*` borders matching Chicago95's `border_color`; **reverted
+    SwayFX → vanilla Sway** (flat look needs no fx, so no fx token needed — supersedes AUDIT L12).
+  - **Light desktop + dark apps** (decided): `programs.dconf` + `color-scheme = prefer-dark` in
+    `gtk.nix` darkens GTK4/libadwaita **and** Brave ("follow system"); GTK2/3 chrome stays light
+    Chicago95. This is the real fix for the M4 regression — the preference had no dconf backend to
+    land in before. GTK4 `@import` (M13) dropped: GTK4 apps go dark Adwaita, not light Chicago95.
+  - Applies to both users via `common.nix`.
+  - *Deferred to backlog:* Qt-app theming (M12, few Qt apps), Quickshell start-menu placeholder
+    sysinfo / profile-image + user-visible retroism branding (N4–N6).
 - **Stage 6 — Polish:** Plymouth boot splash; swaync beveled dialogs; themed swaylock; terminal palette; optional startup sound. **greetd + ReGreet** login picker, set up + themed here (replaces `ly`).
 - **🔒 Security capstone — LUKS backup+reinstall** (before any real client data lands).
 
 ### Backlog (unscheduled)
+- **Qt-app theming** (AUDIT M12): wire the `qt` module so Qt apps (`vlc`, `fcitx5-configtool`)
+  match — verify the HM route first (qt5ct + the Chicago95 "Windows" qtstyleplugin, or
+  adwaita-dark to track the dark-apps lean).
+- **Quickshell start-menu polish** (AUDIT N4–N6): real sysinfo + a profile image in place of the
+  upstream `"CPU Name"` / `/home/username/…` placeholders; strip user-visible retroism branding.
 - 2FA / password hardening (old `flake.nix` TODO) — evaluate alongside the LUKS capstone.
 - Fix touchpad/app scrolling (old `flake.nix` TODO; vague — pin down the actual symptom first).
 - Pin per-contract `uid`/`gid` in `contracts.nix` + consider declarative passwords
