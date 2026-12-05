@@ -112,10 +112,6 @@ Scope {
                     menuWidth: workspaces.width + startmenuButton.width
                     closeCallback: taskbar.closeAllPopups
                 }
-                Popups.ThemeMenu {
-                    id: themeMenu
-                    menuWidth: workspaces.width + startmenuButton.width + themeMenuButton.width
-                }
                 Popups.AppLauncher {
                     id: appLauncher
                     closeCallback: taskbar.closeAllPopups
@@ -127,9 +123,6 @@ Scope {
                     switch (root.currentPopup) {
                     case Config.SystemPopup.Startmenu:
                         startMenu.closeStartMenu();
-                        break;
-                    case Config.SystemPopup.ThemePicker:
-                        themeMenu.closeThemeMenu();
                         break;
                     case Config.SystemPopup.AppLauncher:
                         appLauncher.closeAppLauncher();
@@ -148,23 +141,6 @@ Scope {
                         if (root.currentPopup == Config.SystemPopup.None) {
                             startMenu.openStartMenu();
                             root.currentPopup = Config.SystemPopup.Startmenu;
-                        } else {
-                            taskbar.closeAllPopups();
-                            root.currentPopup = Config.SystemPopup.None;
-                        }
-                    }
-                }
-                TaskbarButton {
-                    id: themeMenuButton
-                    isToggled: root.currentPopup == Config.SystemPopup.ThemePicker ? true : false
-                    iconFontValue: "\ue3ae"
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: workspaces.width + 40 + 11
-                    onClicked: {
-                        if (root.currentPopup == Config.SystemPopup.None) {
-                            themeMenu.openThemeMenu();
-                            root.currentPopup = Config.SystemPopup.ThemePicker;
                         } else {
                             taskbar.closeAllPopups();
                             root.currentPopup = Config.SystemPopup.None;

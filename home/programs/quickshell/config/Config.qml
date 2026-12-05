@@ -75,7 +75,6 @@ Singleton {
 
     enum SystemPopup {
         Startmenu,
-        ThemePicker,
         AppLauncher,
         None
     }
