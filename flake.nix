@@ -61,6 +61,7 @@
           {
             home-manager = {
               backupFileExtension = "backup";
+              extraSpecialArgs = { inherit neovim-config; };
               useGlobalPkgs = true;
               useUserPackages = true;
               users = {

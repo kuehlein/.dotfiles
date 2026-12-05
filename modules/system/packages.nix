@@ -1,53 +1,24 @@
-{ neovim-config, pkgs, ... }: {
+{ pkgs, ... }: {
   environment = {
+    # System / OS tooling only. User-facing apps live in home/common.nix
+    # (home.packages) so they don't leak to root or to unrelated users.
     systemPackages = with pkgs; [
-      # Apps
-      inkscape libreoffice presenterm proton-pass vlc
+      # Version control + network base (git is needed by `nixos-rebuild --flake`)
+      git openssh curl wget
 
-      # Browsing
-      mullvad-browser tor-browser
-
-      # Dev (general)
-      claude-code gcc nodejs python3 neovim-config.packages.${pkgs.stdenv.hostPlatform.system}.default sqlite
-
-      # Git & SSH
-      git openssh
-
-      # Hardware Utilities
-      inxi lshw dmidecode pulseaudio
-
-      # Input Methods
-      qt6Packages.fcitx5-configtool
-
-      # Misc.
-      brightnessctl
+      # Certificates
       cacert
-      fastfetch
-      grim
-      gvfs
-      libnotify
-      lm_sensors
-      mako
-      nemo
-      quickshell
-      slurp
-      socat
-      swappy
-      wl-clipboard
 
-      # Nix
-      direnv nix-prefetch-scripts
+      # Hardware diagnostics / control
+      brightnessctl dmidecode inxi lm_sensors lshw
 
-      # Utilities
-      bat curl fd htop jq ripgrep tmux tree unzip wget zip
+      # Nix + low-level
+      nix-prefetch-scripts socat
     ];
 
+    # fcitx5 input-method environment (Wayland). CA/SSL vars intentionally dropped:
+    # NixOS sets SSL_CERT_FILE / NIX_SSL_CERT_FILE from the system CA bundle already.
     variables = {
-      SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
-      GIT_SSL_CAINFO = "/etc/ssl/certs/ca-bundle.crt";
-      NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
-
-      # fcitx5 environment variables for Wayland
       GLFW_IM_MODULE = "fcitx";
       GTK_IM_MODULE = "fcitx";
       QT_IM_MODULE = "fcitx";
