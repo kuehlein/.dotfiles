@@ -3,16 +3,15 @@
     enable = true;
     commandLineArgs = [
       "--enable-features=WebUIDarkMode,HeuristicMemorySaver"
-      "--force-dark-mode"
+      "--force-dark-mode" # dark web *content*; browser chrome follows Brave's own theme
     ];
     package = pkgs.brave;
   };
 
-  # Deliberate global dark-mode preference. NOTE: this GNOME key is what actually
-  # drives dark *chrome* in Brave (the flags above only dark-mode web content); it
-  # also darkens GTK4/libadwaita apps. That's in tension with the light Chicago95
-  # (Win95) look — the light-vs-dark end state is a Stage-5 decision. If you later
-  # want a light Win95 desktop but a dark browser, set Brave's own Appearance ->
-  # Dark (per-profile) and drop this key instead.
-  dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
+  # Dark browser *chrome* is set per-profile in Brave (Settings -> Appearance -> Dark),
+  # NOT here. The old `dconf org.gnome.desktop.interface color-scheme = prefer-dark`
+  # stopped landing in dconf (dead code), and since Stage 4 the GTK theme is the light
+  # Chicago95 — so Brave's "follow system" renders light. Decoupling via Brave's own
+  # Dark setting is the Stage-5 plan. System-wide dark for GTK4/libadwaita apps, if
+  # wanted, is a Stage-5 task (needs a color-scheme mechanism that actually applies).
 }
