@@ -5,7 +5,7 @@
       "monochromeTrayIcons": true,
       "trayIconSize": 16
     },
-    "currentTheme": "default",
+    "currentTheme": "chicago95",
     "execCommands": {
       "files": "nemo",
       "terminal": "kitty"

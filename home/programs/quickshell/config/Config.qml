@@ -12,6 +12,10 @@ Singleton {
     // own color schemes, they will automatically show up in the theme picker.
     property var colors: themes[themes[settings.currentTheme] == null ? 'default' : settings.currentTheme]
     property var themes: {
+        // [nixos] Win95 theme — colors generated from /etc/nixos/theme.nix into
+        // chicago95-theme.json, loaded by the marked FileView near the end of
+        // this file. This is the active theme (settings.json currentTheme).
+        "chicago95": chicago95ThemeAdapter.theme,
         "default": {
             "base": "#d8d8d8",
             "shadow": "#9b9b9b",
@@ -99,7 +103,7 @@ Singleton {
                 property string version: "0.1"
                 property bool militaryTimeClockFormat: true
                 property string systemProfileImageSource: "/home/username/Pictures/system_profile_picture.png"
-                property string currentTheme: "default"
+                property string currentTheme: "chicago95"
                 property bool setWallpaperToThemeWallpaper: true
                 property JsonObject execCommands: JsonObject {
                     property string terminal: "kitty"
@@ -121,6 +125,31 @@ Singleton {
                 onCurrentThemeChanged: {
                     console.info("Updated theme to: " + currentTheme);
                 }
+            }
+        }
+    }
+
+    // [nixos] Win95 palette, generated from /etc/nixos/theme.nix (single source
+    // of truth) into chicago95-theme.json by home/programs/quickshell/default.nix.
+    // Defaults below are the upstream 'default' colors — a visible fallback if
+    // the generated file is ever missing.
+    FileView {
+        path: Qt.resolvedUrl("./chicago95-theme.json")
+        watchChanges: true
+        onFileChanged: reload()
+
+        JsonAdapter {
+            id: chicago95ThemeAdapter
+            property JsonObject theme: JsonObject {
+                property string base: "#d8d8d8"
+                property string shadow: "#9b9b9b"
+                property string highlight: "#efefef"
+                property string urgent: "#ff723e"
+                property string accent: "#207874"
+                property string text: "#000000"
+                property string outline: "#000000"
+                property string outlineGradientFade: "#161616"
+                property string defaultWallpaperPath: ""
             }
         }
     }

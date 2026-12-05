@@ -1,13 +1,15 @@
 # Design tokens — the SINGLE SOURCE OF TRUTH for the desktop's look.
 #
 # Consumed by:
-#   - modules/programs/sway.nix   (WM font, gaps, borders, window colors)
-#   - home/programs/kitty.nix     (terminal palette + padding)
-#   - home/programs/gtk.nix       (GTK + icon + cursor theme names)
+#   - home/programs/sway.nix              (WM font, cursor, gaps, borders, colors)
+#   - home/programs/kitty.nix             (terminal font + palette + padding)
+#   - home/programs/gtk.nix               (GTK/icon/cursor names + UI font)
+#   - home/programs/quickshell/default.nix (Quickshell color roles, via a
+#     generated chicago95-theme.json — see docs/ROADMAP.md §Quickshell)
 #
-# The Chicago95 re-skin (Stage 5) is a value swap *in this file*, not a hunt
-# across the repo. Based on linux-retroism by diinki
-# (https://github.com/diinki/linux-retroism).
+# The Chicago95 re-skin is a value swap *in this file*, not a hunt across the
+# repo. Quickshell (the taskbar/menus) is vendored from linux-retroism by
+# diinki (https://github.com/diinki/linux-retroism).
 
 {
   colors = {
@@ -16,8 +18,9 @@
     # Base
     background    = "008080"; # desktop teal
     surface       = "c0c0c0"; # 3D face — bar / window chrome / buttons
+    highlight     = "ffffff"; # 3D bevel highlight (white edge)
     foreground    = "000000"; # primary text (on silver / white)
-    foregroundDim = "808080"; # dimmed text (inactive / unfocused)
+    foregroundDim = "808080"; # dimmed text / dark bevel (gray)
 
     # Accent (the active title-bar navy)
     primary = "000080";
