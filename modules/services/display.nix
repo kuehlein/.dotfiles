@@ -23,6 +23,12 @@
 
   security.polkit.enable = true;
 
+  # dconf backend: makes gsettings persist values (e.g. the dark color-scheme
+  # set per-user in home/programs/gtk.nix), which xdg-desktop-portal-gtk then
+  # reports to libadwaita / GTK4 / Firefox / Brave. Without it, the preference
+  # has nowhere to land.
+  programs.dconf.enable = true;
+
   # Unlock gnome-keyring at login so the ssh agent + stored secrets are usable.
   security.pam.services.ly.enableGnomeKeyring = true;
 }

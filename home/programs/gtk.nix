@@ -27,10 +27,16 @@ in
       name = theme.theme.iconTheme;
     };
 
-    # Chicago95 is a light theme; stop apps from forcing a dark variant.
+    # Light desktop, dark apps: GTK3 chrome keeps the light Chicago95 theme,
+    # but GTK4 apps (which Chicago95 can't theme — no gtk-4.0) get dark Adwaita.
     gtk3.extraConfig.gtk-application-prefer-dark-theme = false;
-    gtk4.extraConfig.gtk-application-prefer-dark-theme = false;
+    gtk4.extraConfig.gtk-application-prefer-dark-theme = true;
   };
+
+  # The canonical "prefer dark" signal: libadwaita, GTK4, Firefox and Brave
+  # ("follow system") all read it via xdg-desktop-portal's appearance API.
+  # Needs the dconf backend — enabled system-wide in modules/services/display.nix.
+  dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
 
   # Unify the cursor across GTK + XWayland (exports XCURSOR_THEME/SIZE);
   # Quickshell picks it up via the env. Sway gets it from a `seat * xcursor_theme`
