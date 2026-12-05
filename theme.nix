@@ -30,9 +30,12 @@
     selection     = "000080";
     selectionText = "ffffff";
 
-    # Window borders (sway client.*)
-    borderFocused         = "000080"; # active title navy
-    borderFocusedInactive = "808080"; # inactive title gray
+    # Window borders (sway client.*). Chicago95's window frame is silver
+    # (xfwm4 border_color #c0c0c0) regardless of focus; we keep the authentic
+    # silver frame for the focused window and dim unfocused ones to gray for a
+    # focus cue (the navy #000080 is the *titlebar*, which we don't render).
+    borderFocused         = "c0c0c0"; # silver frame (Chicago95 border_color)
+    borderFocusedInactive = "808080"; # dimmed gray
     borderUnfocused       = "808080";
     borderUrgent          = "ff0000";
     borderPlaceholder     = "c0c0c0";

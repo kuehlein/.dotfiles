@@ -20,13 +20,16 @@ Scope {
         id: iconFont
         source: "fonts/MaterialSymbolsSharp_Filled_36pt-Regular.ttf"
     }
+    // LOCAL EDIT (Chicago95 migration): the vendored Monaco/Charcoal UI fonts
+    // now load W95FA (the Win95 UI typeface, placed by ../default.nix). Ids are
+    // kept so the call sites (fontMonaco.name / fontCharcoal.name) are unchanged.
     FontLoader {
         id: fontMonaco
-        source: "fonts/Monaco.ttf"
+        source: "fonts/W95FA.otf"
     }
     FontLoader {
         id: fontCharcoal
-        source: "fonts/Charcoal.ttf"
+        source: "fonts/W95FA.otf"
     }
     Taskbar.Bar {}
 
