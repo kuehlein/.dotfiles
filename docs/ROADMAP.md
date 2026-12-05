@@ -1,6 +1,6 @@
 # Roadmap: cleanup, security, work/personal separation, and Chicago95
 
-*Status: Stages 0–3 done; Chicago95 (4–6) next. Last updated 2026-12-04.*
+*Status: Stages 0–4 done; Chicago95 flip (5–6) next. Last updated 2026-12-04.*
 
 Five intertwined efforts, staged so **every stage builds, boots, and is independently revertible**:
 
@@ -134,7 +134,7 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
   - [x] 3b (`e7fa489`): parameterized per-contract users in `modules/system/contracts.nix`; seeded non-admin `work` (no `wheel`); personal stays admin; per-user git identity via `home/{personal,work}.nix`.
   - [x] 3c (`2395d96`): per-user age keys (kuehlein + work) + `.sops.yaml` rules (`secrets.yaml`→host, `personal.yaml`→kuehlein, `work.yaml`→work); `docs/SECRETS.md` documents the model. **`secrets.yaml` left on the host key** (not split/re-keyed → zero risk to the GitHub key). No per-user secret deployed yet — lighting one up is a documented ~5-min job (user-key/HM vs host-key/system), deferred so we don't build empty pipelines or risk `switch`.
   - [ ] Moved out of Stage 3: **greetd + ReGreet** login picker + themed login → **Stage 6** (cosmetic; `ly` already picks a user by name). `services.flatpak` (tier-3 sandboxed apps) → optional, only if a contract needs it. Subtle work-session accent → fold into Chicago95 (Stage 5) if wanted.
-- **Stage 4 — Package Chicago95 reproducibly:** `pkgs.chicago95` + from-source (cursors/sounds/wallpapers/plymouth) + W95FA; remove the `~/.local` hand-installs.
+- **Stage 4 — Package Chicago95 via Nix** ✅ built (`3bc6f9c`): `pkgs.chicago95` (base, 3.0.1) for the GTK + icon theme; small in-repo derivations for **W95FA** (`home/packages/w95fa.nix`, OFL, woff→otf) and **Chicago95 cursors** (`chicago95-cursors.nix`, lifted from the package's own `src`). `gtk.nix` reads theme/icon/cursor *names* from `theme.nix`; Quickshell icons → Chicago95; **all `~/.local` hand-installs removed**. *Deferred/optional:* sounds, Plymouth, wallpapers. Base Chicago95 chosen over the non-reproducible "ClassicPlatinumStreamlined". Needs `switch` to apply.
 - **Stage 5 — Flip to Chicago95:** swap `theme.nix` values → Win95 palette; W95FA; teal desktop; Quickshell `"chicago95"` theme; `gtk.theme.name`; `qt.style="windows"`; disable SwayFX fx. Applies to both users via `common.nix`; work can get a tinted accent. Fix the Quickshell placeholders here.
 - **Stage 6 — Polish:** Plymouth boot splash; swaync beveled dialogs; themed swaylock; terminal palette; optional startup sound. **greetd + ReGreet** login picker, set up + themed here (replaces `ly`).
 - **🔒 Security capstone — LUKS backup+reinstall** (before any real client data lands).
