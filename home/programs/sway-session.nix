@@ -54,8 +54,16 @@ let
       [ -n "$ws" ] && [ -n "$app" ] || continue
       cwd=""
       if [ "$app" = "kitty" ] && [ "''${pid:-0}" -gt 0 ]; then
-        child="$(pgrep -P "$pid" 2>/dev/null | head -n1)"
-        [ -n "$child" ] && cwd="$(readlink "/proc/$child/cwd" 2>/dev/null || true)"
+        # kitty has several children (shell + `kitten` helpers); read the cwd
+        # from the shell, which is the directory the user is actually in.
+        for child in $(pgrep -P "$pid" 2>/dev/null); do
+          case "$(cat "/proc/$child/comm" 2>/dev/null)" in
+            zsh|bash|fish|sh|dash)
+              cwd="$(readlink "/proc/$child/cwd" 2>/dev/null || true)"
+              break
+              ;;
+          esac
+        done
       fi
       printf '%s\t%s\t%s\n' "$ws" "$app" "$cwd" >> "$tmp"
     done <<< "$raw"
