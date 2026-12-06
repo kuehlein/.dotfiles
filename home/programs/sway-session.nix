@@ -9,9 +9,9 @@
 #                         writing an empty snapshot so a mid-teardown capture
 #                         can't wipe a good one.
 #   * sway-session-restore (run from sway-config `exec` at startup) relaunches
-#                         each saved app (gtk-launch by desktop id, else the
-#                         app_id as a binary) and moves its new window to the
-#                         saved workspace.
+#                         all saved apps at once (gtk-launch by desktop id, else
+#                         the app_id as a binary) and, via one event listener,
+#                         moves each new window to a saved workspace for its app.
 # Saves happen (a) just before logout/reboot/shutdown from the Start menu, and
 # (b) on a 30s backstop timer for exits that bypass the menu (CLI, power key).
 { pkgs, lib, ... }:
@@ -52,20 +52,51 @@ let
     state="''${XDG_STATE_HOME:-$HOME/.local/state}/sway-session/windows"
     [ -r "$state" ] || exit 0
 
+    # Build, per app, a queue of target workspaces + a launch count.
+    declare -A queue cnt
+    total=0
     while IFS=$'\t' read -r ws app; do
       [ -n "''${ws:-}" ] && [ -n "''${app:-}" ] || continue
-
-      # Relaunch: prefer the .desktop entry (correct Exec/env), else the app_id
-      # as a binary name.
-      setsid sh -c "gtk-launch \"$app\" >/dev/null 2>&1 || exec \"$app\"" >/dev/null 2>&1 &
-
-      # Wait for the new window, then move it to its saved workspace. Bounded so
-      # an app that never opens a window can't hang the whole restore.
-      cid="$(timeout 10 swaymsg -t subscribe -m '["window"]' 2>/dev/null \
-            | jq -r --unbuffered 'select(.change == "new") | .container.id' 2>/dev/null \
-            | head -n1)"
-      [ -n "''${cid:-}" ] && swaymsg "[con_id=$cid] move container to workspace number $ws" >/dev/null 2>&1
+      queue["$app"]="''${queue["$app"]:-} $ws"
+      cnt["$app"]=$(( ''${cnt["$app"]:-0} + 1 ))
+      total=$(( total + 1 ))
     done < "$state"
+    [ "$total" -gt 0 ] || exit 0
+
+    # Attach ONE event listener BEFORE launching, so a burst of new windows is
+    # never missed (the per-app re-subscribe was the bug that left windows on
+    # the wrong workspace).
+    exec {sub}< <(timeout 90 swaymsg -t subscribe -m '["window"]' 2>/dev/null \
+      | jq -rc --unbuffered 'select(.change == "new") | [(.container.app_id // .container.window_properties.class // ""), .container.id] | @tsv' 2>/dev/null)
+
+    # Launch everything at once (parallel), prefer the .desktop entry, else the
+    # app_id as a binary.
+    for app in "''${!cnt[@]}"; do
+      i=0
+      while [ "$i" -lt "''${cnt[$app]}" ]; do
+        setsid sh -c "gtk-launch \"$app\" >/dev/null 2>&1 || exec \"$app\"" >/dev/null 2>&1 &
+        i=$(( i + 1 ))
+      done
+    done
+
+    # Move each new window to the next saved workspace for its app. Windows of
+    # the same app are interchangeable, so match by app_id (handles e.g. several
+    # terminals across different workspaces). An 8s idle gap ends it (covers
+    # single-instance apps that can't reopen a 2nd window, e.g. browsers).
+    placed=0
+    while [ "$placed" -lt "$total" ]; do
+      IFS=$'\t' read -r -t 8 -u "$sub" app cid || break
+      [ -n "''${app:-}" ] && [ -n "''${cid:-}" ] || continue
+      q="''${queue["$app"]:-}"
+      # shellcheck disable=SC2086
+      set -- $q
+      [ "$#" -gt 0 ] || continue
+      ws="$1"; shift
+      queue["$app"]="$*"
+      swaymsg "[con_id=$cid] move container to workspace number $ws" >/dev/null 2>&1
+      placed=$(( placed + 1 ))
+    done
+    exec {sub}<&-
   '';
 in
 {
