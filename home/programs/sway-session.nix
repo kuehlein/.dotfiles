@@ -185,52 +185,43 @@ let
     # (exact), then place any leftovers first-come. Wait for the windows to
     # appear and their restored titles to settle first.
     if [ "''${#braveWanted[@]}" -gt 0 ]; then
-      # Poll until the live Brave titles match the saved set, not just until the
-      # windows exist — Brave shows a loading/placeholder title for a second or
-      # two after restore, and matching too early misses every title. Give up
-      # after ~15s (a title that changed since save won't ever match; pass B
-      # covers it).
-      exp="$(for w in "''${braveWanted[@]}"; do printf '%s\n' "''${w%$'\t'*}"; done | sort)"
-      for _ in $(seq 1 30); do
-        live="$(swaymsg -t get_tree 2>/dev/null | jq -r '.. | objects | select((.app_id // "") == "brave-browser") | .name // ""' 2>/dev/null | sort)"
-        [ "$live" = "$exp" ] && break
-        sleep 0.5
-      done
+      log="''${XDG_STATE_HOME:-$HOME/.local/state}/sway-session/restore.log"
+      { echo "[restore $(date '+%F %T')] want:"; printf '  %s\n' "''${braveWanted[@]}"; } >> "$log" 2>/dev/null
 
-      mapfile -t bwins < <(swaymsg -t get_tree 2>/dev/null | jq -rc '.. | objects | select((.app_id // "") == "brave-browser") | [.id, (.name // "")] | @tsv' 2>/dev/null)
-      declare -A usedWin usedWant
-
-      # pass A: exact title match
-      idx=0
-      for w in "''${braveWanted[@]}"; do
-        wtitle="''${w%$'\t'*}"; wws="''${w##*$'\t'}"
-        for row in "''${bwins[@]}"; do
-          cid="''${row%%$'\t'*}"; ctitle="''${row#*$'\t'}"
-          if [ -z "''${usedWin[$cid]:-}" ] && [ "$ctitle" = "$wtitle" ]; then
-            usedWin["$cid"]=1; usedWant["$idx"]=1
-            swaymsg "[con_id=$cid] move container to workspace number $wws" >/dev/null 2>&1
-            break
-          fi
-        done
-        idx=$(( idx + 1 ))
-      done
-
-      # pass B: leftovers first-come (titles that changed since save)
-      idx=0
-      for w in "''${braveWanted[@]}"; do
-        if [ -z "''${usedWant[$idx]:-}" ]; then
-          wws="''${w##*$'\t'}"
+      # Brave reopens its windows in an arbitrary order and their titles load
+      # over a second or two, so retry: each round, move any Brave window whose
+      # title matches a still-unplaced saved window to that window's workspace.
+      # Keep going (up to ~15s) until all are placed or no more titles appear.
+      # Windows whose title never matches (changed since save) keep their
+      # first-come workspace from the loop above.
+      declare -A usedWin
+      remaining=( "''${braveWanted[@]}" )
+      deadline=$(( SECONDS + 15 ))
+      while [ "''${#remaining[@]}" -gt 0 ] && [ "$SECONDS" -lt "$deadline" ]; do
+        usedWin=()
+        mapfile -t bwins < <(swaymsg -t get_tree 2>/dev/null | jq -rc '.. | objects | select((.app_id // "") == "brave-browser") | [.id, (.name // "")] | @tsv' 2>/dev/null)
+        next=()
+        for w in "''${remaining[@]}"; do
+          wtitle="''${w%$'\t'*}"; wws="''${w##*$'\t'}"
+          hit=""
           for row in "''${bwins[@]}"; do
-            cid="''${row%%$'\t'*}"
-            if [ -z "''${usedWin[$cid]:-}" ]; then
-              usedWin["$cid"]=1
+            cid="''${row%%$'\t'*}"; ctitle="''${row#*$'\t'}"
+            if [ -z "''${usedWin[$cid]:-}" ] && [ "$ctitle" = "$wtitle" ]; then
+              usedWin["$cid"]=1; hit="$cid"
               swaymsg "[con_id=$cid] move container to workspace number $wws" >/dev/null 2>&1
+              echo "  round: id=$cid -> ws $wws  \"$ctitle\"" >> "$log" 2>/dev/null
               break
             fi
           done
-        fi
-        idx=$(( idx + 1 ))
+          [ -z "$hit" ] && next+=("$w")
+        done
+        remaining=( "''${next[@]}" )
+        [ "''${#remaining[@]}" -gt 0 ] && sleep 0.5
       done
+      if [ "''${#remaining[@]}" -gt 0 ]; then
+        { echo "  unmatched after 15s (kept first-come):"; printf '    %s\n' "''${remaining[@]}"
+          echo "  live titles were:"; printf '    %s\n' "''${bwins[@]}"; } >> "$log" 2>/dev/null
+      fi
     fi
   '';
 in
