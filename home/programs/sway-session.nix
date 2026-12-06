@@ -31,14 +31,14 @@ let
     tree="$(swaymsg -t get_tree 2>/dev/null)" || exit 0
     [ -n "$tree" ] || exit 0
 
-    # "<ws>\t<app_id>\t<pid>" per window.
+    # "<ws>\t<app_id>\t<pid>\t<title>" per window.
     raw="$(printf '%s' "$tree" | jq -r '
       def walk($ws):
         if .type == "workspace" then
           (if .name == "__i3_scratch" then empty
            else (.num as $n | (.nodes[]?, .floating_nodes[]?) | walk($n)) end)
         elif ((.app_id // (.window_properties?.class)) != null) then
-          "\($ws)\t\(.app_id // .window_properties.class)\t\(.pid // 0)"
+          "\($ws)\t\(.app_id // .window_properties.class)\t\(.pid // 0)\t\(.name // "")"
         else
           (.nodes[]?, .floating_nodes[]?) | walk($ws)
         end;
@@ -46,11 +46,12 @@ let
     ')"
     [ -n "$raw" ] || exit 0  # skip-on-zero: don't clobber a good snapshot
 
-    # Emit "<ws>\t<app_id>\t<cwd>". For kitty we capture the working directory
-    # from the shell (kitty's child) via /proc, so restore can reopen there.
+    # Emit "<ws>\t<app_id>\t<cwd>\t<title>". For kitty we capture the working
+    # directory from the shell (kitty's child) via /proc, so restore can reopen
+    # there; the title is kept for browsers (matched back to their workspace).
     tmp="$out.tmp"
     : > "$tmp"
-    while IFS=$'\t' read -r ws app pid; do
+    while IFS=$'\t' read -r ws app pid title; do
       [ -n "$ws" ] && [ -n "$app" ] || continue
       cwd=""
       if [ "$app" = "kitty" ] && [ "''${pid:-0}" -gt 0 ]; then
@@ -65,7 +66,7 @@ let
           esac
         done
       fi
-      printf '%s\t%s\t%s\n' "$ws" "$app" "$cwd" >> "$tmp"
+      printf '%s\t%s\t%s\t%s\n' "$ws" "$app" "$cwd" "''${title:-}" >> "$tmp"
     done <<< "$raw"
 
     if [ -s "$tmp" ]; then mv "$tmp" "$out"; else rm -f "$tmp"; fi
@@ -84,16 +85,28 @@ let
     # listener below still places onto the saved workspaces.
     SELF_RESTORE=" brave-browser chromium chromium-browser google-chrome google-chrome-stable firefox "
 
-    # queue: per app, the saved workspaces (for placement). entries: every saved
-    # window (for launching), carrying its cwd.
+    # queue: per app, the saved workspaces (first-come placement for generic
+    # apps). entries: every saved window (for launching), carrying its cwd.
+    # braveWanted: "<title>\t<ws>" per saved Brave window, matched back by title
+    # after Brave self-restores (it reopens windows in its own order).
     declare -A queue
     entries=()
+    braveWanted=()
     total=0
-    while IFS=$'\t' read -r ws app cwd; do
+    braveTotal=0
+    while IFS=$'\t' read -r ws app cwd title; do
       [ -n "''${ws:-}" ] && [ -n "''${app:-}" ] || continue
-      queue["$app"]="''${queue["$app"]:-} $ws"
       entries+=("$ws"$'\t'"$app"$'\t'"''${cwd:-}")
       total=$(( total + 1 ))
+      case "$SELF_RESTORE" in
+        *" $app "*)
+          braveTotal=$(( braveTotal + 1 ))
+          [ "$app" = "brave-browser" ] && braveWanted+=("''${title:-}"$'\t'"$ws")
+          ;;
+        *)
+          queue["$app"]="''${queue["$app"]:-} $ws"
+          ;;
+      esac
     done < "$state"
     [ "$total" -gt 0 ] || exit 0
 
@@ -147,13 +160,16 @@ let
       esac
     done
 
-    # Place each new window: by its launched PID when we tracked it (exact), else
-    # first-come by app_id. An 8s idle gap ends it (covers apps that reopen fewer
-    # windows than were saved).
+    # Place non-browser windows as they appear: by launched PID when we tracked
+    # it (exact, kitty), else first-come by app_id. Browsers are skipped here and
+    # handled by the title pass below. The loop ends once the non-browser windows
+    # are placed, or after an 8s idle gap.
+    nonBrave=$(( total - braveTotal ))
     placed=0
-    while [ "$placed" -lt "$total" ]; do
+    while [ "$placed" -lt "$nonBrave" ]; do
       IFS=$'\t' read -r -t 8 -u "$sub" app pid cid || break
       [ -n "''${cid:-}" ] || continue
+      case "$SELF_RESTORE" in *" $app "*) continue ;; esac
       target=""
       if [ -n "''${pid:-}" ] && [ -n "''${pid2ws[$pid]:-}" ]; then
         target="''${pid2ws[$pid]}"
@@ -169,6 +185,55 @@ let
       placed=$(( placed + 1 ))
     done
     exec {sub}<&-
+
+    # Brave title pass: Brave self-restores its windows in an arbitrary order, so
+    # match each reopened window to its saved workspace by the active tab's title
+    # (exact), then place any leftovers first-come. Wait for the windows to
+    # appear and their restored titles to settle first.
+    if [ "''${#braveWanted[@]}" -gt 0 ]; then
+      want="''${#braveWanted[@]}"
+      for _ in $(seq 1 24); do
+        n="$(swaymsg -t get_tree 2>/dev/null | jq '[.. | objects | select((.app_id // "") == "brave-browser")] | length' 2>/dev/null)"
+        [ "''${n:-0}" -ge "$want" ] && break
+        sleep 0.5
+      done
+      sleep 1 # let restored tab titles load
+
+      mapfile -t bwins < <(swaymsg -t get_tree 2>/dev/null | jq -rc '.. | objects | select((.app_id // "") == "brave-browser") | [.id, (.name // "")] | @tsv' 2>/dev/null)
+      declare -A usedWin usedWant
+
+      # pass A: exact title match
+      idx=0
+      for w in "''${braveWanted[@]}"; do
+        wtitle="''${w%$'\t'*}"; wws="''${w##*$'\t'}"
+        for row in "''${bwins[@]}"; do
+          cid="''${row%%$'\t'*}"; ctitle="''${row#*$'\t'}"
+          if [ -z "''${usedWin[$cid]:-}" ] && [ "$ctitle" = "$wtitle" ]; then
+            usedWin["$cid"]=1; usedWant["$idx"]=1
+            swaymsg "[con_id=$cid] move container to workspace number $wws" >/dev/null 2>&1
+            break
+          fi
+        done
+        idx=$(( idx + 1 ))
+      done
+
+      # pass B: leftovers first-come (titles that changed since save)
+      idx=0
+      for w in "''${braveWanted[@]}"; do
+        if [ -z "''${usedWant[$idx]:-}" ]; then
+          wws="''${w##*$'\t'}"
+          for row in "''${bwins[@]}"; do
+            cid="''${row%%$'\t'*}"
+            if [ -z "''${usedWin[$cid]:-}" ]; then
+              usedWin["$cid"]=1
+              swaymsg "[con_id=$cid] move container to workspace number $wws" >/dev/null 2>&1
+              break
+            fi
+          done
+        fi
+        idx=$(( idx + 1 ))
+      done
+    fi
   '';
 in
 {
