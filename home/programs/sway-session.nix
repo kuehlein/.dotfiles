@@ -114,6 +114,21 @@ let
         *" $app "*)
           [ -n "''${launched_self[$app]:-}" ] && continue
           launched_self["$app"]=1
+          # Chromium marks the profile "Crashed" after the SIGKILL at logout and
+          # then shows a restore PROMPT instead of silently restoring — which
+          # defeats the RestoreOnStartup policy. Reset exit_type to Normal first
+          # so Brave reopens its session with no prompt.
+          if [ "$app" = "brave-browser" ]; then
+            pref="$HOME/.config/BraveSoftware/Brave-Browser/Default/Preferences"
+            if [ -f "$pref" ]; then
+              ptmp="$(mktemp)"
+              if jq '.profile.exit_type = "Normal" | .profile.exited_cleanly = true' "$pref" > "$ptmp" 2>/dev/null; then
+                mv "$ptmp" "$pref"
+              else
+                rm -f "$ptmp"
+              fi
+            fi
+          fi
           setsid sh -c "gtk-launch \"$app\" >/dev/null 2>&1 || exec \"$app\"" >/dev/null 2>&1 &
           ;;
         *)
