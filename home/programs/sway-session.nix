@@ -100,12 +100,14 @@ let
     # Attach ONE event listener BEFORE launching, so a burst of new windows is
     # never missed (a per-app re-subscribe would drop events and strand windows).
     exec {sub}< <(timeout 90 swaymsg -t subscribe -m '["window"]' 2>/dev/null \
-      | jq -rc --unbuffered 'select(.change == "new") | [(.container.app_id // .container.window_properties.class // ""), .container.id] | @tsv' 2>/dev/null)
+      | jq -rc --unbuffered 'select(.change == "new") | [(.container.app_id // .container.window_properties.class // ""), (.container.pid // 0), .container.id] | @tsv' 2>/dev/null)
 
-    # Launch everything at once (parallel). kitty reopens in its saved directory;
-    # self-restoring apps launch once; everything else via its .desktop (or the
-    # app_id as a binary).
-    declare -A launched_self
+    # Launch everything at once (parallel). For apps we launch directly (kitty)
+    # we record the launched PID -> target workspace, so each window lands on its
+    # OWN workspace (the window event carries the pid). Self-restoring apps
+    # (browsers) launch once and are placed first-come by app_id, since we can't
+    # tie their self-opened windows to a pid; everything else likewise.
+    declare -A pid2ws launched_self
     for e in "''${entries[@]}"; do
       IFS=$'\t' read -r ws app cwd <<< "$e"
       case "$SELF_RESTORE" in
@@ -115,8 +117,14 @@ let
           setsid sh -c "gtk-launch \"$app\" >/dev/null 2>&1 || exec \"$app\"" >/dev/null 2>&1 &
           ;;
         *)
-          if [ "$app" = "kitty" ] && [ -n "''${cwd:-}" ]; then
-            setsid kitty --directory "$cwd" >/dev/null 2>&1 &
+          if [ "$app" = "kitty" ]; then
+            if [ -n "''${cwd:-}" ]; then
+              kitty --directory "$cwd" >/dev/null 2>&1 &
+            else
+              kitty >/dev/null 2>&1 &
+            fi
+            pid2ws[$!]="$ws"
+            disown
           else
             setsid sh -c "gtk-launch \"$app\" >/dev/null 2>&1 || exec \"$app\"" >/dev/null 2>&1 &
           fi
@@ -124,20 +132,25 @@ let
       esac
     done
 
-    # Move each new window to the next saved workspace for its app (windows of
-    # one app are interchangeable). An 8s idle gap ends it — covers apps that
-    # reopen fewer windows than were saved.
+    # Place each new window: by its launched PID when we tracked it (exact), else
+    # first-come by app_id. An 8s idle gap ends it (covers apps that reopen fewer
+    # windows than were saved).
     placed=0
     while [ "$placed" -lt "$total" ]; do
-      IFS=$'\t' read -r -t 8 -u "$sub" app cid || break
-      [ -n "''${app:-}" ] && [ -n "''${cid:-}" ] || continue
-      q="''${queue["$app"]:-}"
-      # shellcheck disable=SC2086
-      set -- $q
-      [ "$#" -gt 0 ] || continue
-      ws="$1"; shift
-      queue["$app"]="$*"
-      swaymsg "[con_id=$cid] move container to workspace number $ws" >/dev/null 2>&1
+      IFS=$'\t' read -r -t 8 -u "$sub" app pid cid || break
+      [ -n "''${cid:-}" ] || continue
+      target=""
+      if [ -n "''${pid:-}" ] && [ -n "''${pid2ws[$pid]:-}" ]; then
+        target="''${pid2ws[$pid]}"
+        unset "pid2ws[$pid]"
+      else
+        q="''${queue["$app"]:-}"
+        # shellcheck disable=SC2086
+        set -- $q
+        if [ "$#" -gt 0 ]; then target="$1"; shift; queue["$app"]="$*"; fi
+      fi
+      [ -n "$target" ] || continue
+      swaymsg "[con_id=$cid] move container to workspace number $target" >/dev/null 2>&1
       placed=$(( placed + 1 ))
     done
     exec {sub}<&-
