@@ -93,18 +93,14 @@ let
     entries=()
     braveWanted=()
     total=0
-    braveTotal=0
     while IFS=$'\t' read -r ws app cwd title; do
       [ -n "''${ws:-}" ] && [ -n "''${app:-}" ] || continue
       entries+=("$ws"$'\t'"$app"$'\t'"''${cwd:-}")
       total=$(( total + 1 ))
+      queue["$app"]="''${queue["$app"]:-} $ws"
       case "$SELF_RESTORE" in
         *" $app "*)
-          braveTotal=$(( braveTotal + 1 ))
           [ "$app" = "brave-browser" ] && braveWanted+=("''${title:-}"$'\t'"$ws")
-          ;;
-        *)
-          queue["$app"]="''${queue["$app"]:-} $ws"
           ;;
       esac
     done < "$state"
@@ -160,16 +156,14 @@ let
       esac
     done
 
-    # Place non-browser windows as they appear: by launched PID when we tracked
-    # it (exact, kitty), else first-come by app_id. Browsers are skipped here and
-    # handled by the title pass below. The loop ends once the non-browser windows
-    # are placed, or after an 8s idle gap.
-    nonBrave=$(( total - braveTotal ))
+    # Place each window as it appears (so they leave the current workspace fast):
+    # by launched PID when we tracked it (exact, kitty), else first-come by
+    # app_id. Brave is placed first-come here too, then corrected by title in the
+    # pass below. The loop ends once all are placed, or after an 8s idle gap.
     placed=0
-    while [ "$placed" -lt "$nonBrave" ]; do
+    while [ "$placed" -lt "$total" ]; do
       IFS=$'\t' read -r -t 8 -u "$sub" app pid cid || break
       [ -n "''${cid:-}" ] || continue
-      case "$SELF_RESTORE" in *" $app "*) continue ;; esac
       target=""
       if [ -n "''${pid:-}" ] && [ -n "''${pid2ws[$pid]:-}" ]; then
         target="''${pid2ws[$pid]}"
@@ -191,13 +185,17 @@ let
     # (exact), then place any leftovers first-come. Wait for the windows to
     # appear and their restored titles to settle first.
     if [ "''${#braveWanted[@]}" -gt 0 ]; then
-      want="''${#braveWanted[@]}"
-      for _ in $(seq 1 24); do
-        n="$(swaymsg -t get_tree 2>/dev/null | jq '[.. | objects | select((.app_id // "") == "brave-browser")] | length' 2>/dev/null)"
-        [ "''${n:-0}" -ge "$want" ] && break
+      # Poll until the live Brave titles match the saved set, not just until the
+      # windows exist — Brave shows a loading/placeholder title for a second or
+      # two after restore, and matching too early misses every title. Give up
+      # after ~15s (a title that changed since save won't ever match; pass B
+      # covers it).
+      exp="$(for w in "''${braveWanted[@]}"; do printf '%s\n' "''${w%$'\t'*}"; done | sort)"
+      for _ in $(seq 1 30); do
+        live="$(swaymsg -t get_tree 2>/dev/null | jq -r '.. | objects | select((.app_id // "") == "brave-browser") | .name // ""' 2>/dev/null | sort)"
+        [ "$live" = "$exp" ] && break
         sleep 0.5
       done
-      sleep 1 # let restored tab titles load
 
       mapfile -t bwins < <(swaymsg -t get_tree 2>/dev/null | jq -rc '.. | objects | select((.app_id // "") == "brave-browser") | [.id, (.name // "")] | @tsv' 2>/dev/null)
       declare -A usedWin usedWant
