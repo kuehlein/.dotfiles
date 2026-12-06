@@ -14,6 +14,10 @@ in {
     etc."brave/policies/managed/policies.json".text = builtins.toJSON {
       BraveRewardsDisabled = true;
       BraveTalkDisabled = true;
+      # Always continue the last session on startup. Makes Brave reopen its own
+      # windows + tabs when the sway session restore relaunches it once (see
+      # home/programs/sway-session.nix), with no crash-restore prompt.
+      RestoreOnStartup = 1;
       ExtensionInstallForcelist = [
         "${darkReaderID};${chromeExtensionClientURL}"
         "${jsonViewerID};${chromeExtensionClientURL}"
