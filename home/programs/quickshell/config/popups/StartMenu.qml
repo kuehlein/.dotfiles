@@ -345,11 +345,14 @@ PopupWindow {
             implicitWidth: 170
             x: mainFrame.width
             y: root.clampY(root.l1Y, height)
+            // Save the session (apps per workspace) right before exiting, so a
+            // menu logout/reboot/shutdown captures the exact final state. See
+            // home/programs/sway-session.nix.
             MenuItem {
                 label: "Log Out"
                 glyph: ""
                 onTriggered: {
-                    Quickshell.execDetached(["swaymsg", "exit"]);
+                    Quickshell.execDetached(["sh", "-c", "sway-session-save; swaymsg exit"]);
                     root.closeCallback();
                 }
             }
@@ -365,7 +368,7 @@ PopupWindow {
                 label: "Reboot"
                 glyph: ""
                 onTriggered: {
-                    Quickshell.execDetached(["systemctl", "reboot"]);
+                    Quickshell.execDetached(["sh", "-c", "sway-session-save; systemctl reboot"]);
                     root.closeCallback();
                 }
             }
@@ -373,7 +376,7 @@ PopupWindow {
                 label: "Shut Down"
                 glyph: ""
                 onTriggered: {
-                    Quickshell.execDetached(["systemctl", "poweroff"]);
+                    Quickshell.execDetached(["sh", "-c", "sway-session-save; systemctl poweroff"]);
                     root.closeCallback();
                 }
             }

@@ -18,6 +18,10 @@ exec kanshi
 exec nm-applet
 # Start fcitx5 for Chinese input
 exec fcitx5 -d
+
+# Reopen last session's apps on their workspaces (simple session restore).
+# See home/programs/sway-session.nix.
+exec sway-session-restore
 # Idle: lock after 20 min, suspend after 30. Run via `exec` so swayidle reliably
 # inherits WAYLAND_DISPLAY (the home-manager systemd-service route hit an env race).
 exec swayidle -w \

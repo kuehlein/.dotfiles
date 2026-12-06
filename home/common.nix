@@ -10,6 +10,7 @@
     ./programs/quickshell
     ./programs/presenterm.nix
     ./programs/sway.nix
+    ./programs/sway-session.nix
     ./programs/zsh.nix
   ];
 
