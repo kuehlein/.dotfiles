@@ -222,25 +222,25 @@ PopupWindow {
                 }
                 // "Nix OS" set in Libre Franklin (ITC Franklin Gothic revival =
                 // the Windows 95 logo face), reading bottom-to-top like the
-                // "Windows 95" banner: lighter "Nix", heavy "OS".
+                // "Windows 95" banner: heavy "Nix", lighter "OS". Centred in the
+                // strip (centerIn + rotation around own centre) so it can't
+                // overflow and keeps even padding on both sides.
                 Row {
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 18
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.centerIn: parent
                     rotation: -90
                     transformOrigin: Item.Center
                     spacing: 7
                     Text {
                         text: "Nix"
-                        font.family: "Libre Franklin"
-                        font.weight: Font.Medium
+                        font.family: fontFranklinBlack.name
+                        font.weight: Font.Black
                         font.pixelSize: 22
                         color: "white"
                     }
                     Text {
                         text: "OS"
-                        font.family: "Libre Franklin"
-                        font.weight: Font.Black
+                        font.family: fontFranklin.name
+                        font.weight: Font.Normal
                         font.pixelSize: 22
                         color: "white"
                     }

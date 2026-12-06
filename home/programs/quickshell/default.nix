@@ -34,4 +34,13 @@ in
   # vendored Monaco/Charcoal). Placed here so the QML path stays stable.
   home.file.".config/quickshell/fonts/W95FA.otf".source =
     "${w95fa}/share/fonts/opentype/W95FA.otf";
+
+  # Libre Franklin (OFL revival of ITC Franklin Gothic, the Windows 95 logo
+  # face) — just the two weights the "Nix OS" Start-menu banner needs. Bundled
+  # as files (like W95FA) rather than via fontconfig, so Quickshell resolves
+  # them reliably. Loaded by FontLoaders in config/shell.qml.
+  home.file.".config/quickshell/fonts/LibreFranklin-Black.otf".source =
+    "${pkgs.libre-franklin}/share/fonts/opentype/LibreFranklin-Black.otf";
+  home.file.".config/quickshell/fonts/LibreFranklin-Regular.otf".source =
+    "${pkgs.libre-franklin}/share/fonts/opentype/LibreFranklin-Regular.otf";
 }

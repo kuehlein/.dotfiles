@@ -31,6 +31,17 @@ Scope {
         id: fontCharcoal
         source: "fonts/W95FA.otf"
     }
+    // LOCAL FORK (Chicago95): Libre Franklin (ITC Franklin Gothic revival = the
+    // Windows 95 logo face) for the "Nix OS" Start-menu banner. Both weights
+    // register under the family "Libre Franklin"; the banner picks per word.
+    FontLoader {
+        id: fontFranklinBlack
+        source: "fonts/LibreFranklin-Black.otf"
+    }
+    FontLoader {
+        id: fontFranklin
+        source: "fonts/LibreFranklin-Regular.otf"
+    }
     Taskbar.Bar {}
 
     FloatingWindow {
