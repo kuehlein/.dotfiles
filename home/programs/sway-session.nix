@@ -4,20 +4,24 @@
 # each app's own job. No exact tiling layout; just the right workspaces.
 #
 # How it works:
-#   * sway-session-save   snapshots `swaymsg -t get_tree` -> "<ws>\t<app_id>"
-#                         lines in $XDG_STATE_HOME/sway-session/windows. Skips
-#                         writing an empty snapshot so a mid-teardown capture
-#                         can't wipe a good one.
+#   * sway-session-save   snapshots `swaymsg -t get_tree` -> "<ws>\t<app_id>\t
+#                         <cwd>" lines in $XDG_STATE_HOME/sway-session/windows
+#                         (cwd only for kitty, read from the shell via /proc).
+#                         Skips writing an empty snapshot so a mid-teardown
+#                         capture can't wipe a good one.
 #   * sway-session-restore (run from sway-config `exec` at startup) relaunches
-#                         all saved apps at once (gtk-launch by desktop id, else
-#                         the app_id as a binary) and, via one event listener,
+#                         all saved apps at once and, via one event listener,
 #                         moves each new window to a saved workspace for its app.
+#                         kitty reopens in its saved directory; self-restoring
+#                         apps (browsers) launch once and reopen their own
+#                         windows + tabs (see browsers.nix); everything else via
+#                         its .desktop (or the app_id as a binary).
 # Saves happen (a) just before logout/reboot/shutdown from the Start menu, and
 # (b) on a 30s backstop timer for exits that bypass the menu (CLI, power key).
 { pkgs, lib, ... }:
 let
   save = pkgs.writeShellScriptBin "sway-session-save" ''
-    export PATH=${lib.makeBinPath [ pkgs.sway pkgs.jq pkgs.coreutils ]}:$PATH
+    export PATH=${lib.makeBinPath [ pkgs.sway pkgs.jq pkgs.coreutils pkgs.procps ]}:$PATH
     set -uo pipefail
 
     dir="''${XDG_STATE_HOME:-$HOME/.local/state}/sway-session"
@@ -27,22 +31,36 @@ let
     tree="$(swaymsg -t get_tree 2>/dev/null)" || exit 0
     [ -n "$tree" ] || exit 0
 
-    lines="$(printf '%s' "$tree" | jq -r '
+    # "<ws>\t<app_id>\t<pid>" per window.
+    raw="$(printf '%s' "$tree" | jq -r '
       def walk($ws):
         if .type == "workspace" then
           (if .name == "__i3_scratch" then empty
            else (.num as $n | (.nodes[]?, .floating_nodes[]?) | walk($n)) end)
         elif ((.app_id // (.window_properties?.class)) != null) then
-          "\($ws)\t\(.app_id // .window_properties.class)"
+          "\($ws)\t\(.app_id // .window_properties.class)\t\(.pid // 0)"
         else
           (.nodes[]?, .floating_nodes[]?) | walk($ws)
         end;
       walk(null) | select(startswith("null") | not)
     ')"
+    [ -n "$raw" ] || exit 0  # skip-on-zero: don't clobber a good snapshot
 
-    # skip-on-zero: never clobber a good snapshot with an empty one.
-    [ -n "$lines" ] || exit 0
-    printf '%s\n' "$lines" > "$out.tmp" && mv "$out.tmp" "$out"
+    # Emit "<ws>\t<app_id>\t<cwd>". For kitty we capture the working directory
+    # from the shell (kitty's child) via /proc, so restore can reopen there.
+    tmp="$out.tmp"
+    : > "$tmp"
+    while IFS=$'\t' read -r ws app pid; do
+      [ -n "$ws" ] && [ -n "$app" ] || continue
+      cwd=""
+      if [ "$app" = "kitty" ] && [ "''${pid:-0}" -gt 0 ]; then
+        child="$(pgrep -P "$pid" 2>/dev/null | head -n1)"
+        [ -n "$child" ] && cwd="$(readlink "/proc/$child/cwd" 2>/dev/null || true)"
+      fi
+      printf '%s\t%s\t%s\n' "$ws" "$app" "$cwd" >> "$tmp"
+    done <<< "$raw"
+
+    if [ -s "$tmp" ]; then mv "$tmp" "$out"; else rm -f "$tmp"; fi
   '';
 
   restore = pkgs.writeShellScriptBin "sway-session-restore" ''
@@ -52,37 +70,55 @@ let
     state="''${XDG_STATE_HOME:-$HOME/.local/state}/sway-session/windows"
     [ -r "$state" ] || exit 0
 
-    # Build, per app, a queue of target workspaces + a launch count.
-    declare -A queue cnt
+    # Apps that reopen their own windows from one launch (don't relaunch per
+    # window). Brave is configured to resume its last session in browsers.nix;
+    # we launch it once and its own restore reopens every window + tab, which the
+    # listener below still places onto the saved workspaces.
+    SELF_RESTORE=" brave-browser chromium chromium-browser google-chrome google-chrome-stable firefox "
+
+    # queue: per app, the saved workspaces (for placement). entries: every saved
+    # window (for launching), carrying its cwd.
+    declare -A queue
+    entries=()
     total=0
-    while IFS=$'\t' read -r ws app; do
+    while IFS=$'\t' read -r ws app cwd; do
       [ -n "''${ws:-}" ] && [ -n "''${app:-}" ] || continue
       queue["$app"]="''${queue["$app"]:-} $ws"
-      cnt["$app"]=$(( ''${cnt["$app"]:-0} + 1 ))
+      entries+=("$ws"$'\t'"$app"$'\t'"''${cwd:-}")
       total=$(( total + 1 ))
     done < "$state"
     [ "$total" -gt 0 ] || exit 0
 
     # Attach ONE event listener BEFORE launching, so a burst of new windows is
-    # never missed (the per-app re-subscribe was the bug that left windows on
-    # the wrong workspace).
+    # never missed (a per-app re-subscribe would drop events and strand windows).
     exec {sub}< <(timeout 90 swaymsg -t subscribe -m '["window"]' 2>/dev/null \
       | jq -rc --unbuffered 'select(.change == "new") | [(.container.app_id // .container.window_properties.class // ""), .container.id] | @tsv' 2>/dev/null)
 
-    # Launch everything at once (parallel), prefer the .desktop entry, else the
-    # app_id as a binary.
-    for app in "''${!cnt[@]}"; do
-      i=0
-      while [ "$i" -lt "''${cnt[$app]}" ]; do
-        setsid sh -c "gtk-launch \"$app\" >/dev/null 2>&1 || exec \"$app\"" >/dev/null 2>&1 &
-        i=$(( i + 1 ))
-      done
+    # Launch everything at once (parallel). kitty reopens in its saved directory;
+    # self-restoring apps launch once; everything else via its .desktop (or the
+    # app_id as a binary).
+    declare -A launched_self
+    for e in "''${entries[@]}"; do
+      IFS=$'\t' read -r ws app cwd <<< "$e"
+      case "$SELF_RESTORE" in
+        *" $app "*)
+          [ -n "''${launched_self[$app]:-}" ] && continue
+          launched_self["$app"]=1
+          setsid sh -c "gtk-launch \"$app\" >/dev/null 2>&1 || exec \"$app\"" >/dev/null 2>&1 &
+          ;;
+        *)
+          if [ "$app" = "kitty" ] && [ -n "''${cwd:-}" ]; then
+            setsid kitty --directory "$cwd" >/dev/null 2>&1 &
+          else
+            setsid sh -c "gtk-launch \"$app\" >/dev/null 2>&1 || exec \"$app\"" >/dev/null 2>&1 &
+          fi
+          ;;
+      esac
     done
 
-    # Move each new window to the next saved workspace for its app. Windows of
-    # the same app are interchangeable, so match by app_id (handles e.g. several
-    # terminals across different workspaces). An 8s idle gap ends it (covers
-    # single-instance apps that can't reopen a 2nd window, e.g. browsers).
+    # Move each new window to the next saved workspace for its app (windows of
+    # one app are interchangeable). An 8s idle gap ends it — covers apps that
+    # reopen fewer windows than were saved.
     placed=0
     while [ "$placed" -lt "$total" ]; do
       IFS=$'\t' read -r -t 8 -u "$sub" app cid || break
