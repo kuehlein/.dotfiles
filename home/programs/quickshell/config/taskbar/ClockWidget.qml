@@ -6,7 +6,7 @@ Text {
     color: Config.colors.text
     font.pixelSize: Config.settings.bar.fontSize
     font.family: fontMonaco.name
-    font.styleStrategy: Font.NoAntialias // crisp aliased text, Win95-style
+    renderType: Text.NativeRendering // no subpixel fringing (respects fontconfig rgba=none)
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter
 }
