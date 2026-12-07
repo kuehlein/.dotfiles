@@ -5,17 +5,19 @@
 #
 # How it works:
 #   * sway-session-save   snapshots `swaymsg -t get_tree` -> "<ws>\t<app_id>\t
-#                         <cwd>" lines in $XDG_STATE_HOME/sway-session/windows
-#                         (cwd only for kitty, read from the shell via /proc).
-#                         Skips writing an empty snapshot so a mid-teardown
+#                         <cwd>\t<prog>\t<title>" lines in the state dir (cwd and
+#                         prog only for kitty, read from the shell/editor via
+#                         /proc). Skips writing an empty snapshot so a mid-teardown
 #                         capture can't wipe a good one.
 #   * sway-session-restore (run from sway-config `exec` at startup) relaunches
 #                         all saved apps at once and, via one event listener,
 #                         moves each new window to a saved workspace for its app.
-#                         kitty reopens in its saved directory; self-restoring
-#                         apps (browsers) launch once and reopen their own
-#                         windows + tabs (see browsers.nix); everything else via
-#                         its .desktop (or the app_id as a binary).
+#                         kitty reopens in its saved directory (and relaunches
+#                         nvim when it was running — its own per-dir session then
+#                         restores buffers/splits, see neovim-config); self-
+#                         restoring apps (browsers) launch once and reopen their
+#                         own windows + tabs (see browsers.nix); everything else
+#                         via its .desktop (or the app_id as a binary).
 # Saves happen (a) just before logout/reboot/shutdown from the Start menu, and
 # (b) on a 30s backstop timer for exits that bypass the menu (CLI, power key).
 { pkgs, lib, ... }:
@@ -46,9 +48,11 @@ let
     ')"
     [ -n "$raw" ] || exit 0  # skip-on-zero: don't clobber a good snapshot
 
-    # Emit "<ws>\t<app_id>\t<cwd>\t<title>". For kitty we capture the working
-    # directory from the shell (kitty's child) via /proc, so restore can reopen
-    # there; the title is kept for browsers (matched back to their workspace).
+    # Emit "<ws>\t<app_id>\t<cwd>\t<prog>\t<title>". For kitty we capture the
+    # working directory from the shell (kitty's child) via /proc so restore can
+    # reopen there, and note when an editor (nvim) is running in it so restore
+    # can relaunch it (its own per-dir session then restores buffers/splits).
+    # The title is kept for browsers (matched back to their workspace).
     tmp="$out.tmp"
     : > "$tmp"
     # Brave is matched back to its workspace by window title at restore. A Brave
@@ -68,7 +72,7 @@ let
         # flag the snapshot and let the guard below keep the prior good one.
         [[ "''${title:-}" =~ ^[[:space:]]*$ ]] && brave_unready=1
       fi
-      cwd=""
+      cwd=""; prog=""
       if [ "$app" = "kitty" ] && [ "''${pid:-0}" -gt 0 ]; then
         # kitty has several children (shell + `kitten` helpers); read the cwd
         # from the shell, which is the directory the user is actually in.
@@ -76,12 +80,24 @@ let
           case "$(cat "/proc/$child/comm" 2>/dev/null)" in
             zsh|bash|fish|sh|dash)
               cwd="$(readlink "/proc/$child/cwd" 2>/dev/null || true)"
+              # Editor running in that shell? Record it so restore relaunches it,
+              # and prefer its own cwd (where its session is keyed) over the shell's.
+              for gchild in $(pgrep -P "$child" 2>/dev/null); do
+                case "$(cat "/proc/$gchild/comm" 2>/dev/null)" in
+                  nvim|neovim)
+                    prog="nvim"
+                    gcwd="$(readlink "/proc/$gchild/cwd" 2>/dev/null || true)"
+                    [ -n "$gcwd" ] && cwd="$gcwd"
+                    break
+                    ;;
+                esac
+              done
               break
               ;;
           esac
         done
       fi
-      printf '%s\t%s\t%s\t%s\n' "$ws" "$app" "$cwd" "''${title:-}" >> "$tmp"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$ws" "$app" "$cwd" "$prog" "''${title:-}" >> "$tmp"
     done <<< "$raw"
 
     # Skip-on-zero (above) stops an empty snapshot from clobbering a good one;
@@ -134,11 +150,12 @@ let
     # title and sent restore to random first-come placement (the whole shuffle).
     while IFS= read -r line; do
       [ -n "$line" ] || continue
-      ws="''${line%%$'\t'*}";  line="''${line#*$'\t'}"
-      app="''${line%%$'\t'*}"; line="''${line#*$'\t'}"
-      cwd="''${line%%$'\t'*}"; title="''${line#*$'\t'}"
+      ws="''${line%%$'\t'*}";   line="''${line#*$'\t'}"
+      app="''${line%%$'\t'*}";  line="''${line#*$'\t'}"
+      cwd="''${line%%$'\t'*}";  line="''${line#*$'\t'}"
+      prog="''${line%%$'\t'*}"; title="''${line#*$'\t'}"
       [ -n "''${ws:-}" ] && [ -n "''${app:-}" ] || continue
-      entries+=("$ws"$'\t'"$app"$'\t'"''${cwd:-}")
+      entries+=("$ws"$'\t'"$app"$'\t'"''${cwd:-}"$'\t'"''${prog:-}")
       total=$(( total + 1 ))
       queue["$app"]="''${queue["$app"]:-} $ws"
       case "$SELF_RESTORE" in
@@ -173,7 +190,9 @@ let
     # tie their self-opened windows to a pid; everything else likewise.
     declare -A pid2ws launched_self
     for e in "''${entries[@]}"; do
-      IFS=$'\t' read -r ws app cwd <<< "$e"
+      ws="''${e%%$'\t'*}";    rest="''${e#*$'\t'}"
+      app="''${rest%%$'\t'*}"; rest="''${rest#*$'\t'}"
+      cwd="''${rest%%$'\t'*}"; prog="''${rest#*$'\t'}"
       case "$SELF_RESTORE" in
         *" $app "*)
           [ -n "''${launched_self[$app]:-}" ] && continue
@@ -197,7 +216,14 @@ let
           ;;
         *)
           if [ "$app" = "kitty" ]; then
-            if [ -n "''${cwd:-}" ]; then
+            if [ "''${prog:-}" = "nvim" ]; then
+              # Reopen nvim in its directory; persistence.nvim auto-loads that
+              # dir's session (buffers/splits/tabs/folds — see neovim-config).
+              # Drop back to the login shell when nvim is quit, as a normal
+              # terminal would. kitty keeps app_id=kitty, so flash-hold and
+              # PID placement below still apply.
+              kitty --directory "''${cwd:-$HOME}" sh -c 'nvim; exec "''${SHELL:-zsh}"' >/dev/null 2>&1 &
+            elif [ -n "''${cwd:-}" ]; then
               kitty --directory "$cwd" >/dev/null 2>&1 &
             else
               kitty >/dev/null 2>&1 &
