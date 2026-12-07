@@ -189,7 +189,7 @@ PopupWindow {
                 width: 44
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Config.colors.accent } // navy
-                    GradientStop { position: 1.0; color: "#1084d0" } // Win95 light-blue end
+                    GradientStop { position: 1.0; color: "#1084d0" } // Win95 title-gradient light end — deliberate QML-local constant (no theme.nix token)
                 }
                 // "Nix OS" set in Libre Franklin (ITC Franklin Gothic revival =
                 // the Windows 95 logo face), reading bottom-to-top like the
@@ -206,14 +206,14 @@ PopupWindow {
                         font.family: fontFranklinBlack.name
                         font.weight: Font.Black
                         font.pixelSize: 22
-                        color: "white"
+                        color: Config.colors.highlight // white
                     }
                     Text {
                         text: "OS"
                         font.family: fontFranklin.name
                         font.weight: Font.Normal
                         font.pixelSize: 22
-                        color: "white"
+                        color: Config.colors.highlight // white
                     }
                 }
             }

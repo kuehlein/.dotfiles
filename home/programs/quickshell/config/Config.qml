@@ -56,7 +56,7 @@ Singleton {
             id: settingsJsonAdapter
             property JsonObject settings: JsonObject {
                 property string version: "0.1"
-                property bool militaryTimeClockFormat: true
+                property bool militaryTimeClockFormat: false // 12-hour clock; true = 24-hour
                 property string systemProfileImageSource: "/home/username/Pictures/system_profile_picture.png"
                 property string currentTheme: "chicago95"
                 property bool setWallpaperToThemeWallpaper: true

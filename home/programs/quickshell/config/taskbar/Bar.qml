@@ -14,6 +14,9 @@ Scope {
             id: root
             required property var modelData
             property int currentPopup: Config.SystemPopup.None
+            // Win95 taskbar geometry (hoisted from scattered literals).
+            readonly property int barHeight: 35
+            readonly property int wellInset: 8 // clock/tray well height = bar height - this
 
             PanelWindow {
                 id: taskbar
@@ -27,7 +30,7 @@ Scope {
                     left: true
                     right: true
                 }
-                implicitHeight: 35
+                implicitHeight: root.barHeight
 
                 /*=== Taskbar Background (colors & shading) ===*/
                 color: Config.colors.base
@@ -151,7 +154,7 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.right: parent.right
                     anchors.rightMargin: 12
-                    height: parent.height - 8
+                    height: parent.height - root.wellInset
                     width: clock.width + 20
                     Rectangle {
                         anchors.fill: parent
@@ -191,7 +194,7 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.right: clockArea.left
                     anchors.rightMargin: 6
-                    height: parent.height - 8
+                    height: parent.height - root.wellInset
                     width: sysTray.width + 18
                     Rectangle {
                         id: background

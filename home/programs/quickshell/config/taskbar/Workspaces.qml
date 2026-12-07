@@ -20,6 +20,7 @@ RowLayout {
         .filter(w => w.monitor && w.monitor.name === taskbar.screen.name)
         .sort((a, b) => a.number - b.number)
     property int focusedWs: I3.focusedWorkspace ? I3.focusedWorkspace.number : -1
+    property int maxTabIcons: 5 // app icons shown per tab before a "+N" overflow
 
     Repeater {
         model: workspaces.currentWorkspaces
@@ -54,7 +55,7 @@ RowLayout {
                     Layout.leftMargin: 3
                 }
                 Repeater {
-                    model: tab.wins.slice(0, 5)
+                    model: tab.wins.slice(0, workspaces.maxTabIcons)
                     delegate: Image {
                         required property var modelData
                         source: Utils.AppSearch.iconFor(modelData.appId)
@@ -66,6 +67,13 @@ RowLayout {
                         asynchronous: true
                         visible: source != ""
                     }
+                }
+                Text {
+                    visible: tab.wins.length > workspaces.maxTabIcons
+                    text: "+" + (tab.wins.length - workspaces.maxTabIcons)
+                    font.family: fontMonaco.name
+                    font.pixelSize: Config.settings.bar.fontSize
+                    color: Config.colors.text
                 }
                 Text {
                     visible: tab.active && SwayTree.focusedTitle.length > 0

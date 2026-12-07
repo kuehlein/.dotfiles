@@ -10,7 +10,7 @@
       "files": "nemo",
       "terminal": "kitty"
     },
-    "militaryTimeClockFormat": true,
+    "militaryTimeClockFormat": false,
     "setWallpaperToThemeWallpaper": true,
     "systemDetails": {
       "cpu": "CPU Name",

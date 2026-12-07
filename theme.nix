@@ -74,6 +74,10 @@
       family = "More Perfect DOS VGA";
       size = 11;
     };
+
+    # Note: the Quickshell panel's own pixel sizes (taskbar + Start menu) are
+    # QML/settings-owned (config/settings.json `bar.fontSize` + per-widget sizes),
+    # not tokens here — only COLORS bridge to Quickshell (quickshell/default.nix).
   };
 
   spacing = {
