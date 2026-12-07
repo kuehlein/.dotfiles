@@ -169,6 +169,23 @@ let
     done < "$state"
     [ "$total" -gt 0 ] || exit 0
 
+    # Wait for the Quickshell taskbar to reserve its bottom exclusive zone before
+    # launching/placing anything — otherwise windows map at full height and then
+    # visibly reflow ("jump") once the bar appears. Detect it from the focused
+    # workspace rect: the bar shrinks the usable area from the bottom, so
+    # output.height - (ws.y + ws.height) rises from ~a gap (no bar) to gap + ~35
+    # (bar). Poll up to ~8s, then proceed regardless.
+    wait_for_bar() {
+      local deadline=$(( SECONDS + 8 )) oh wy wh
+      while [ "$SECONDS" -lt "$deadline" ]; do
+        oh="$(swaymsg -t get_outputs 2>/dev/null | jq -r 'map(select(.focused))|.[0].rect.height // empty' 2>/dev/null)"
+        read -r wy wh <<< "$(swaymsg -t get_workspaces 2>/dev/null | jq -r 'map(select(.focused))|.[0].rect|"\(.y) \(.height)"' 2>/dev/null)"
+        [ -n "''${oh:-}" ] && [ -n "''${wh:-}" ] && [ "$(( oh - wy - wh ))" -ge 30 ] && return 0
+        sleep 0.2
+      done
+    }
+    wait_for_bar
+
     # Attach ONE event listener BEFORE launching, so a burst of new windows is
     # never missed (a per-app re-subscribe would drop events and strand windows).
     exec {sub}< <(timeout 90 swaymsg -t subscribe -m '["window"]' 2>/dev/null \

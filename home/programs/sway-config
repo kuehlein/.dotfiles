@@ -78,9 +78,11 @@ input type:touchpad {
 
 
 # ===================== THE INFO/TASKBAR ==========================
-# Quickshell provides the taskbar, start menu, and app launcher
-exec_always qs kill
-exec_always qs
+# Quickshell provides the taskbar, start menu, and app launcher. `exec` (not
+# exec_always) so the sway-session restore's `swaymsg reload` teardown doesn't
+# kill + restart the bar mid-login (that made the taskbar vanish and the windows
+# reflow). To pick up QML changes, restart it by hand (`qs kill; qs`) or relogin.
+exec qs
 # =================================================================
 
 
