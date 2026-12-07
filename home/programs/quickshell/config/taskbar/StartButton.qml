@@ -43,6 +43,7 @@ Item {
         Text {
             text: "Start"
             font.family: fontMonaco.name
+            font.styleStrategy: Font.NoAntialias // crisp aliased text, Win95-style
             font.pixelSize: Config.settings.bar.fontSize + 1
             font.bold: true
             color: Config.colors.text

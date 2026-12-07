@@ -42,6 +42,7 @@ Item {
         Text {
             text: root.count
             font.family: fontMonaco.name
+            font.styleStrategy: Font.NoAntialias
             font.pixelSize: Config.settings.bar.fontSize
             color: Config.colors.text
             Layout.rightMargin: 4

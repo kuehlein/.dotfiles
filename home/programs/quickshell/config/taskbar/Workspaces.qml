@@ -50,6 +50,7 @@ RowLayout {
                 Text {
                     text: tab.modelData.number
                     font.family: fontMonaco.name
+                    font.styleStrategy: Font.NoAntialias
                     font.pixelSize: Config.settings.bar.fontSize
                     color: Config.colors.text
                     Layout.leftMargin: 3
@@ -72,6 +73,7 @@ RowLayout {
                     visible: tab.wins.length > workspaces.maxTabIcons
                     text: "+" + (tab.wins.length - workspaces.maxTabIcons)
                     font.family: fontMonaco.name
+                    font.styleStrategy: Font.NoAntialias
                     font.pixelSize: Config.settings.bar.fontSize
                     color: Config.colors.text
                 }
@@ -79,6 +81,7 @@ RowLayout {
                     visible: tab.active && SwayTree.focusedTitle.length > 0
                     text: SwayTree.focusedTitle
                     font.family: fontMonaco.name
+                    font.styleStrategy: Font.NoAntialias
                     font.pixelSize: Config.settings.bar.fontSize
                     color: Config.colors.text
                     elide: Text.ElideRight
