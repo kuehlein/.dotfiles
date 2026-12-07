@@ -154,6 +154,18 @@ let
     exec {sub}< <(timeout 90 swaymsg -t subscribe -m '["window"]' 2>/dev/null \
       | jq -rc --unbuffered 'select(.change == "new") | [(.container.app_id // .container.window_properties.class // ""), (.container.pid // 0), .container.id] | @tsv' 2>/dev/null)
 
+    # Hide the restore "flash": a new window normally maps on the *current*
+    # workspace and we move it afterwards, so it's briefly visible in the wrong
+    # place. Install a temporary rule that drops every app we're about to restore
+    # onto an off-screen holding workspace at map time (before it's drawn); the
+    # passes below then move each to its real workspace, all off the focused one.
+    # sway has no per-rule removal, so these are torn down with `swaymsg reload`
+    # at the very end (which also restarts the exec_always bar — a brief blink).
+    HOLD=99
+    for app in "''${!queue[@]}"; do
+      swaymsg "for_window [app_id=\"$app\"] move container to workspace number $HOLD" >/dev/null 2>&1
+    done
+
     # Launch everything at once (parallel). For apps we launch directly (kitty)
     # we record the launched PID -> target workspace, so each window lands on its
     # OWN workspace (the window event carries the pid). Self-restoring apps
@@ -265,7 +277,51 @@ let
         { echo "  unmatched after 15s (kept first-come):"; printf '    %s\n' "''${remaining[@]}"
           echo "  live titles were:"; printf '    %s\n' "''${bwins[@]}"; } >> "$log" 2>/dev/null
       fi
+
+      # Within-workspace order: Brave self-restores its windows in an arbitrary
+      # order, so two that share a workspace can come back swapped left-to-right.
+      # braveWanted is in saved (tree, left-to-right) order, so for each workspace
+      # holding more than one Brave window, sort the live windows to match using
+      # `swap container with`, which exchanges two containers' positions exactly
+      # (no fragile layout reconstruction).
+      declare -A desiredByWs
+      for w in "''${braveWanted[@]}"; do
+        wt="''${w%$'\t'*}"; ww="''${w##*$'\t'}"
+        desiredByWs["$ww"]="''${desiredByWs["$ww"]:-}$wt"$'\n'
+      done
+      for ww in "''${!desiredByWs[@]}"; do
+        mapfile -t want < <(printf '%s' "''${desiredByWs[$ww]}")
+        [ "''${#want[@]}" -gt 1 ] || continue   # single-window workspaces are already ordered
+        mapfile -t live < <(swaymsg -t get_tree 2>/dev/null | jq -rc --argjson n "$ww" \
+          '.. | objects | select(.type == "workspace" and .num == $n)
+             | [recurse(.nodes[]?, .floating_nodes[]?) | select((.app_id // "") == "brave-browser") | [.id, (.name // "")]]
+             | .[] | @tsv' 2>/dev/null)
+        n=''${#live[@]}
+        for (( i=0; i < ''${#want[@]} && i < n; i++ )); do
+          [ "''${live[i]#*$'\t'}" = "''${want[i]}" ] && continue
+          for (( j=i+1; j < n; j++ )); do
+            if [ "''${live[j]#*$'\t'}" = "''${want[i]}" ]; then
+              swaymsg "[con_id=''${live[i]%%$'\t'*}] swap container with con_id ''${live[j]%%$'\t'*}" >/dev/null 2>&1
+              t="''${live[i]}"; live[i]="''${live[j]}"; live[j]="$t"
+              break
+            fi
+          done
+        done
+      done
     fi
+
+    # Tear down the holding rules (sway has no per-rule removal, so reload re-reads
+    # the config without them). First sweep anything still parked on the holding
+    # workspace onto a real one, so a window that never got placed isn't left
+    # invisible there.
+    mapfile -t stray < <(swaymsg -t get_tree 2>/dev/null | jq -rc --argjson n "$HOLD" \
+      '.. | objects | select(.type == "workspace" and .num == $n)
+         | recurse(.nodes[]?, .floating_nodes[]?)
+         | select((.app_id // .window_properties.class // "") != "") | .id' 2>/dev/null)
+    for cid in "''${stray[@]}"; do
+      swaymsg "[con_id=$cid] move container to workspace number 1" >/dev/null 2>&1
+    done
+    swaymsg reload >/dev/null 2>&1 || true
   '';
 in
 {
