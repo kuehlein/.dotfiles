@@ -23,7 +23,7 @@ Five intertwined efforts, staged so **every stage builds, boots, and is independ
 - **Isolation tier → separate Unix user + LUKS as the baseline (tier 2).** Flatpak sandboxes a specific semi-trusted app; a microVM is an **optional, on-demand** tool for running untrusted code *headless* (tier 3) — **not** the daily desktop (GUI-in-VM is experimental = bloat). Containers rejected (GUI needs re-exposing the host Wayland socket, defeating the point).
 
 **2026-12-04 (session persistence)**
-- **Preserve windows across power cycles → hibernate (suspend-to-disk), set up at the LUKS reinstall.** 16 GB RAM, so swap grows to ~18–20 GB and moves **inside LUKS with a persistent key** — this *replaces* the earlier random-key swap plan (random-key is incompatible with hibernate). Immediate stopgap meanwhile: app-level restore (Brave reopen-tabs) + an optional sway app-relaunch helper. Suspend (sleep) already preserves everything within a power cycle.
+- **Preserve windows across power cycles → hibernate (suspend-to-disk), set up at the LUKS reinstall.** 16 GB RAM, so swap grows to ~18–20 GB and moves **inside LUKS with a persistent key** — this *replaces* the earlier random-key swap plan (random-key is incompatible with hibernate). Immediate stopgap meanwhile: app-level restore — **shipped** as `home/programs/sway-session.nix` (reopens apps on their workspaces; Brave / kitty-cwd / nvim state). Suspend (sleep) already preserves everything within a power cycle.
 
 ---
 
@@ -33,13 +33,13 @@ Five intertwined efforts, staged so **every stage builds, boots, and is independ
 |---|---------|----------|--------|
 | 1 | **No disk encryption** — root + swap plaintext on a laptop | 🔴 | → Security capstone (LUKS) |
 | 2 | Theming fragmented across ~6 sources; `theme.nix` ~90% dead | 🟠 | ✅ Stage 1 |
-| 3 | **Chicago95 hand-installed in `~/.local`** (outside Nix); `gtk.nix` selects `ClassicPlatinumStreamlined` | 🟠 | → Stage 4 |
+| 3 | **Chicago95 hand-installed in `~/.local`** (outside Nix); `gtk.nix` selects `ClassicPlatinumStreamlined` | 🟠 | ✅ Stage 4 |
 | 4 | Three competing ssh-agents | 🟠 | ✅ Stage 0 |
 | 5 | Dead code (waybar/wofi, vendored dev-flake) | 🟡 | ✅ Stage 0 |
 | 6 | Quickshell `settings.json` upstream placeholders | 🟡 | `currentTheme` set (S5); sysinfo/profile-image → backlog |
 | 7 | No volume/brightness/media keybinds | 🟡 | ✅ Stage 0 |
 | 8 | No Nix GC/optimise; `noto-cjk` only transitive; phantom Terminus | 🟡 | ✅ Stage 0 |
-| 9 | Outputs hardcoded in `sway-config` (no docking/hotplug) | 🟢 | → Stage 2 (kanshi) |
+| 9 | Outputs hardcoded in `sway-config` (no docking/hotplug) | 🟢 | ✅ Stage 2 (kanshi) |
 
 Already good (keep): modular layout; sops-nix with age/X25519 (not RSA); ed25519 GitHub key with `identitiesOnly`; firewall on; swayidle + lid-close lock; the Quickshell shell already renders Win95-style 3D-beveled chrome.
 
@@ -96,7 +96,7 @@ theme.nix (Win95 tokens)  ─┬─→ sway colors/font/gaps/borders   (home-man
 | UI font | **W95FA** (OFL TTF — package it) | HiDPI-safe MS Sans Serif revival. |
 | Terminal font | Chicago95 **Less/More Perfect DOS VGA** | |
 | Cursor | **Chicago95 Standard Cursors** (from source) | |
-| Panel / Start menu | **keep Quickshell** (vendored linux-retroism) | Draws 3D bevels already. ✅ H3 resolved: `quickshell/default.nix` generates `chicago95-theme.json` + places W95FA from `theme.nix`; `Config.qml` loads them via marked `FileView`s (upstream-mergeable), not hand-edited palette/fonts. |
+| Panel / Start menu | **keep Quickshell** (forked from linux-retroism, see `quickshell/FORK.md`) | Draws 3D bevels already. ✅ H3 resolved: `quickshell/default.nix` generates `chicago95-theme.json` + places W95FA from `theme.nix`; `Config.qml` loads them via marked `FileView`s (upstream-mergeable), not hand-edited palette/fonts. |
 | Window chrome | sway `client.focused #c0c0c0 …`, thin border | ✅ Tiling-native silver frame (Chicago95 `border_color`); navy is the titlebar, which we don't render, so the focused frame is silver, unfocused dimmed gray. |
 | Compositor fx | **vanilla Sway** (no SwayFX) | ✅ The flat Win95 look needs no shadows/blur/rounding, so SwayFX earned nothing — reverted to vanilla Sway rather than adding an fx on/off token. |
 | App dark mode | global `color-scheme = prefer-dark` (`gtk.nix` + `programs.dconf`) | ✅ Light Win95 desktop + dark apps. Drives dark GTK4/libadwaita **and** dark Brave ("follow system"). The preference lands only because the dconf backend is enabled (AUDIT M4 root cause). |
@@ -129,7 +129,7 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
   - [x] 2b: **swayidle + kanshi run via `exec`** (`3204cff`), *not* HM systemd services — their `ConditionEnvironment=WAYLAND_DISPLAY` lost a startup race. kanshi config in `xdg.configFile`; docked/laptop output profiles (fixes #9).
   - [x] 2b: sway features — **direct resize keys `Super+Ctrl+hjkl`** (`ce549d6`, replaced the undiscoverable mode), scratchpad (kept; real taskbar-minimize deferred to Chicago95), `for_window` float rules, `bindgesture` swipes.
   - [ ] Deferred to the Chicago95 stage: `home.pointerCursor` + `qt` module (needed for the re-skin).
-  - [ ] Small pending: Brave "continue where you left off" (session stopgap); full exact-restore = hibernate at the LUKS capstone.
+  - [x] Session restore (app-level): `home/programs/sway-session.nix` reopens apps on their workspaces (Brave self-restore + title match, kitty cwd + nvim relaunch via persistence.nvim). Full exact-restore = hibernate at the LUKS capstone.
 - **Stage 3 — Multi-user + per-user secrets** ✅ live-validated:
   - [x] 3a (`84af2a9`): home split → `common.nix` + `personal.nix` (byte-identical for kuehlein; `useGlobalPkgs`+`useUserPackages` already set).
   - [x] 3b (`e7fa489`): parameterized per-contract users in `modules/system/contracts.nix`; seeded non-admin `work` (no `wheel`); personal stays admin; per-user git identity via `home/{personal,work}.nix`.
@@ -145,6 +145,12 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
     W95FA from `theme.nix`; `Config.qml` loads both via marked, additive `FileView`s (the
     upstream "add to the themes list" extension point — stays mergeable); `settings.json`
     `currentTheme = "chicago95"`; `shell.qml` FontLoaders repointed Monaco/Charcoal → W95FA.
+  - **Taskbar + Start menu rebuilt** (batches 1–3: `d69ad15`, `9fc6385`, `1f95540`): bottom Win95
+    taskbar (Start button, content-labelled workspace tabs, scratchpad indicator, tray, sunken
+    clock) + a cascading Start menu (vertical "Nix OS" banner, Programs-by-category, Run /
+    Settings / Shut Down) replacing the upstream "Your Computer" info panel. See `CHICAGO95-UX.md`.
+  - **Session restore** (`home/programs/sway-session.nix`): reopens apps on their workspaces at
+    login (Brave self-restore + per-window title match, kitty cwd + nvim relaunch).
   - **GTK / cursor**: `gtk.font` from `theme.nix`; cursor reaches Sway via a generated
     `seat * xcursor_theme` line (AUDIT M7 — the `pointerCursor.sway.enable` option clashes with
     our `config = null`, so we emit the line directly).
@@ -166,8 +172,23 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
 - **Qt-app theming** (AUDIT M12): wire the `qt` module so Qt apps (`vlc`, `fcitx5-configtool`)
   match — verify the HM route first (qt5ct + the Chicago95 "Windows" qtstyleplugin, or
   adwaita-dark to track the dark-apps lean).
-- **Quickshell start-menu polish** (AUDIT N4–N6): real sysinfo + a profile image in place of the
-  upstream `"CPU Name"` / `/home/username/…` placeholders; strip user-visible retroism branding.
+- **Quickshell sysinfo + profile image** (NEW feature wish): the cascading Start menu replaced the
+  upstream "Your Computer" info panel, so the `"CPU Name"` / `/home/username/…` values in
+  `settings.json`/`Config.qml` are now orphaned keys (prune them) rather than shown placeholders.
+  Re-add real sysinfo + a profile image only if wanted. Also strip remaining retroism branding in
+  `shell.qml` (AUDIT N4–N6).
+- **Quickshell visual / architecture polish** (2026-12-07 audit, deferred — need eyes-on):
+  - clock/tray wells → reuse the `Bevel` component (AUDIT L5; a visual change to tuned chrome).
+  - leaf widgets reference `taskbar`/font ids via ancestor scope → pass as required properties +
+    a Fonts/Theme singleton (AUDIT L11; architectural).
+  - Programs-submenu scrolling for long categories that clip off-screen (AUDIT L16).
+  - clock `SystemClock.precision` Seconds → Minutes (AUDIT N8).
+- **Chicago95 app-launcher rework** (`$mod+d`): the launcher is the old linux-retroism module,
+  functionally patched (opens above the bottom bar, lists all apps) but still retroism-styled —
+  rebuild with the Win95 look (W95FA result rows, a real scrollbar, drop the SVG-experiment cruft;
+  AUDIT N15–N17).
+- **Remove the sway-session debug logs** (`save.log`/`restore.log`) once app-level restore is
+  confirmed stable on a reboot (AUDIT L2).
 - 2FA / password hardening (old `flake.nix` TODO) — evaluate alongside the LUKS capstone.
 - Fix touchpad/app scrolling (old `flake.nix` TODO; vague — pin down the actual symptom first).
 - Pin per-contract `uid`/`gid` in `contracts.nix` + consider declarative passwords
@@ -210,7 +231,7 @@ Sequence (after the repo stages, so the reinstall deploys the finished flake):
 | libadwaita apps render wrong | High | Minimize them; Chicago95 GTK4 sheet; accept a couple. |
 | Lose the ssh host key / age keys → secrets unrecoverable | Med | Back up before any wipe; verify. |
 | TPM-only unlock weak vs theft | Med | PIN, or skip. |
-| Quickshell vendored upstream; edits collide | Low | Keep the Chicago95 palette a clearly-marked local override. |
+| Quickshell forked from upstream (FORK.md); re-merge unlikely | Low | Palette/fonts bridged from `theme.nix` via additive `FileView`s; structural edits marked `[nixos fork]`. |
 | Stale `home-manager` input vs nixpkgs | Low | `nix flake update` + `dry-build` before `switch`. |
 | Hibernate unreliable on this hardware | Low | Intel-only ThinkPad; test `systemctl hibernate` at the LUKS step before relying on it; suspend stays the daily default. |
 

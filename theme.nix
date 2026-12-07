@@ -5,11 +5,11 @@
 #   - home/programs/kitty.nix             (terminal font + palette + padding)
 #   - home/programs/gtk.nix               (GTK/icon/cursor names + UI font)
 #   - home/programs/quickshell/default.nix (Quickshell color roles, via a
-#     generated chicago95-theme.json — see docs/ROADMAP.md §Quickshell)
+#     generated chicago95-theme.json — see docs/ROADMAP.md §3)
 #
 # The Chicago95 re-skin is a value swap *in this file*, not a hunt across the
-# repo. Quickshell (the taskbar/menus) is vendored from linux-retroism by
-# diinki (https://github.com/diinki/linux-retroism).
+# repo. Quickshell (the taskbar/menus) is forked from linux-retroism by diinki
+# (https://github.com/diinki/linux-retroism — see home/programs/quickshell/FORK.md).
 
 {
   colors = {

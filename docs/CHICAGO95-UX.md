@@ -7,6 +7,13 @@ what our stack already has, and rates each gap — so we can **triage which piec
 
 Date: 2026-12-05.
 
+> **Status (2026-12-07): largely superseded — read as historical.** Batches 1–3 shipped the
+> bottom Win95 taskbar, content-labelled workspace tabs, the scratchpad indicator, and a
+> cascading Start menu, closing most gaps below (see `ROADMAP.md` Stage 5). The scorecard and
+> "decisions" that follow are the ORIGINAL plan and now describe work that is already done — keep
+> them for context, but `ROADMAP.md` is the live tracker. Genuinely still open: the per-window
+> tasklist (one button per window; we have workspace tabs) and the Chicago95 app-launcher rework.
+
 ## The core reality
 
 **Chicago95 is an XFCE theme bundle; we run sway (tiling Wayland) + Quickshell.** None of

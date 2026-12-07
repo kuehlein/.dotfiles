@@ -31,10 +31,10 @@ reads this config directly, so **keep everything scannable and human-readable.**
   **forked** from linux-retroism by diinki (see `home/programs/quickshell/FORK.md`). We've
   diverged structurally (Chicago95 taskbar) and no longer track upstream — edit freely;
   `[nixos fork]` / `LOCAL FORK` markers flag where we differ from upstream.
-- `theme.nix` — design tokens; the single source for sway/kitty/gtk theming (values still
-  mid-flip to the Win95 palette — see `docs/ROADMAP.md`).
+- `theme.nix` — design tokens; the single source for sway/kitty/gtk/Quickshell theming (Win95
+  palette; the flip is complete in-tree, pending the owner's `switch` — see `docs/ROADMAP.md`).
 - `secrets/` — sops-nix encrypted. `assets/` — wallpapers. `docs/` — SETUP / SECRETS /
-  REFERENCE / TROUBLESHOOTING / MAINTENANCE / ROADMAP.
+  REFERENCE / TROUBLESHOOTING / MAINTENANCE / ROADMAP / AUDIT / CHICAGO95-UX.
 
 ## Validate your changes (before handing back)
 
@@ -73,9 +73,9 @@ live machine; **leave those to the owner.** Validate without activating (no sudo
   are **separate and not derivable** — back those up too (see `docs/SECRETS.md`).
 - **`hardware-configuration.nix` is generated** by `nixos-generate-config` — don't hand-edit;
   regenerate it instead.
-- **Work in progress:** there is **no disk encryption yet**, and **theming is mid-migration**
-  toward a single-source-of-truth token model (Chicago95 / Win95 look). Read
-  `docs/ROADMAP.md` before touching theming, boot, or disk configuration.
+- **Work in progress:** there is **no disk encryption yet**. The Chicago95 / Win95 theming flip
+  is **complete in-tree** (pending the owner's `switch`); `theme.nix` is the single-source token
+  model. Read `docs/ROADMAP.md` before touching theming, boot, or disk configuration.
 
 ## Safety / boundaries
 
