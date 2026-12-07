@@ -34,39 +34,13 @@ Scope {
 
                 /*=== Taskbar Background (colors & shading) ===*/
                 color: Config.colors.base
-                Item {
-                    id: taskbarBackground
-                    anchors.fill: parent
-                    NewBorder {
-                        commonBorderWidth: 4
-                        commonBorder: false
-                        lBorderwidth: 10
-                        rBorderwidth: 1
-                        tBorderwidth: 10
-                        bBorderwidth: 1
-                        borderColor: Config.colors.shadow
-                    }
-                    NewBorder {
-                        commonBorderWidth: 4
-                        commonBorder: false
-                        lBorderwidth: 10
-                        rBorderwidth: 10
-                        tBorderwidth: 1
-                        bBorderwidth: 10
-                        borderColor: Config.colors.highlight
-                    }
-
-                    Rectangle {
-                        id: barBackground
-                        anchors {
-                            fill: parent
-                            margins: 0
-                        }
-                        color: "transparent"
-                        radius: 0
-                        border.width: 1
-                        border.color: Config.colors.outline
-                    }
+                // Win95 raised top edge: a 1px white highlight lifts the bar
+                // off the desktop. The sides and bottom sit on screen edges,
+                // so they need no bevel.
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; top: parent.top }
+                    height: 1
+                    color: Config.colors.highlight
                 }
                 /*=== ===================================== ===*/
 
@@ -87,10 +61,17 @@ Scope {
                         }
                     }
                 }
+                Separator {
+                    id: startSep
+                    anchors.left: startButton.right
+                    anchors.leftMargin: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: root.barHeight - 12
+                }
                 Workspaces {
                     id: workspaces
-                    anchors.left: startButton.right
-                    anchors.leftMargin: 8
+                    anchors.left: startSep.right
+                    anchors.leftMargin: 6
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 /*=== ============================== ===*/

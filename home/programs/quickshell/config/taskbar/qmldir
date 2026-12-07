@@ -2,6 +2,7 @@ module Taskbar
 singleton SwayTree 1.0 SwayTree.qml
 Bar 1.0 Bar.qml
 Bevel 1.0 Bevel.qml
+Separator 1.0 Separator.qml
 StartButton 1.0 StartButton.qml
 Scratchpad 1.0 Scratchpad.qml
 Workspaces 1.0 Workspaces.qml

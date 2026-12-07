@@ -32,12 +32,16 @@ Item {
 
         Image {
             source: Quickshell.iconPath("start-here", true)
-            sourceSize.width: 18
-            sourceSize.height: 18
+            // The icon is a 48px raster; render it at full size and mipmap it
+            // down so the flag stays clean at 18px instead of dithering.
+            sourceSize.width: 48
+            sourceSize.height: 48
             Layout.preferredWidth: 18
             Layout.preferredHeight: 18
             Layout.leftMargin: 4
             fillMode: Image.PreserveAspectFit
+            smooth: true
+            mipmap: true
             asynchronous: true
         }
         Text {
@@ -45,7 +49,6 @@ Item {
             font.family: fontMonaco.name
             renderType: Text.NativeRendering // no subpixel fringing (respects fontconfig rgba=none)
             font.pixelSize: Config.settings.bar.fontSize + 1
-            font.bold: true
             color: Config.colors.text
             Layout.rightMargin: 4
         }
