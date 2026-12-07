@@ -51,8 +51,16 @@ let
     # there; the title is kept for browsers (matched back to their workspace).
     tmp="$out.tmp"
     : > "$tmp"
+    # Brave is matched back to its workspace by window title at restore. A Brave
+    # window with no title yet is mid-load (typically just after its OWN session
+    # restore on the previous boot): snapshotting it would store a blank,
+    # unmatchable title. Track that so the guard below refuses to overwrite a good
+    # snapshot with one taken before Brave settled — the race that was blanking
+    # titles and scrambling Brave placement on restore.
+    brave_unready=0
     while IFS=$'\t' read -r ws app pid title; do
       [ -n "$ws" ] && [ -n "$app" ] || continue
+      [ "$app" = "brave-browser" ] && [ -z "''${title:-}" ] && brave_unready=1
       cwd=""
       if [ "$app" = "kitty" ] && [ "''${pid:-0}" -gt 0 ]; then
         # kitty has several children (shell + `kitten` helpers); read the cwd
@@ -69,7 +77,17 @@ let
       printf '%s\t%s\t%s\t%s\n' "$ws" "$app" "$cwd" "''${title:-}" >> "$tmp"
     done <<< "$raw"
 
-    if [ -s "$tmp" ]; then mv "$tmp" "$out"; else rm -f "$tmp"; fi
+    # Skip-on-zero (above) stops an empty snapshot from clobbering a good one;
+    # this adds: don't let a snapshot taken while a Brave window has no title yet
+    # overwrite a good one either. Either way a prior good snapshot survives, and
+    # the 30s backstop takes a clean one moments later once Brave has settled.
+    if [ ! -s "$tmp" ]; then
+      rm -f "$tmp"
+    elif [ "$brave_unready" = "1" ] && [ -s "$out" ]; then
+      rm -f "$tmp"
+    else
+      mv "$tmp" "$out"
+    fi
   '';
 
   restore = pkgs.writeShellScriptBin "sway-session-restore" ''
