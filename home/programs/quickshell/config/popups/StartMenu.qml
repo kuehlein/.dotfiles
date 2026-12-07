@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 import ".."
 import "../utils" as Utils
+import "../taskbar" as Taskbar
 
 /* [nixos fork] Win95 Start menu.
  *
@@ -51,36 +52,6 @@ PopupWindow {
     }
 
     /*=== Inline building blocks ===*/
-
-    // Raised (or sunken) 2-tone Win95 bevel over the parent.
-    component Raised: Item {
-        id: rz
-        property bool sunken: false
-        property int bw: 2
-        property color tl: sunken ? Config.colors.shadow : Config.colors.highlight
-        property color br: sunken ? Config.colors.highlight : Config.colors.shadow
-        anchors.fill: parent
-        Rectangle {
-            anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: rz.bw
-            color: rz.tl
-        }
-        Rectangle {
-            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-            width: rz.bw
-            color: rz.tl
-        }
-        Rectangle {
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: rz.bw
-            color: rz.br
-        }
-        Rectangle {
-            anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-            width: rz.bw
-            color: rz.br
-        }
-    }
 
     // Etched Win95 menu separator.
     component Sep: Item {
@@ -177,7 +148,7 @@ PopupWindow {
         MouseArea {
             anchors.fill: parent
         }
-        Raised {}
+        Taskbar.Bevel {}
         ColumnLayout {
             id: colLayout
             anchors { left: parent.left; right: parent.right; top: parent.top }
@@ -210,7 +181,7 @@ PopupWindow {
             MouseArea {
                 anchors.fill: parent
             }
-            Raised {}
+            Taskbar.Bevel {}
 
             Rectangle {
                 id: banner

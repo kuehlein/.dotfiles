@@ -179,12 +179,34 @@ let
     # place. Install a temporary rule that drops every app we're about to restore
     # onto an off-screen holding workspace at map time (before it's drawn); the
     # passes below then move each to its real workspace, all off the focused one.
-    # sway has no per-rule removal, so these are torn down with `swaymsg reload`
-    # at the very end (which also restarts the exec_always bar — a brief blink).
+    # The rules are torn down by the `teardown` EXIT trap installed just below.
     HOLD=99
     for app in "''${!queue[@]}"; do
       swaymsg "for_window [app_id=\"$app\"] move container to workspace number $HOLD" >/dev/null 2>&1
     done
+
+    # Always tear the hold rules down — even on an early/killed exit, which would
+    # otherwise leave every app opening invisibly on ws $HOLD. Sweep anything
+    # stranded on $HOLD onto a real workspace, then `swaymsg reload` drops the
+    # runtime rules (sway has no per-rule removal) and restarts the exec_always bar
+    # (a brief blink). Run from an EXIT trap so it fires on every exit path.
+    teardown() {
+      mapfile -t stray < <(swaymsg -t get_tree 2>/dev/null | jq -rc --argjson n "$HOLD" \
+        '.. | objects | select(.type == "workspace" and .num == $n)
+           | recurse(.nodes[]?, .floating_nodes[]?)
+           | select((.app_id // .window_properties.class // "") != "") | .id' 2>/dev/null)
+      for cid in "''${stray[@]}"; do
+        swaymsg "[con_id=$cid] move container to workspace number 1" >/dev/null 2>&1
+      done
+      swaymsg reload >/dev/null 2>&1 || true
+    }
+    trap teardown EXIT
+
+    # Launch a generic app detached: prefer its .desktop (gtk-launch), else exec
+    # the app_id as a binary. Used for self-restoring browsers and non-kitty apps.
+    launch_app() {
+      setsid sh -c "gtk-launch \"$1\" >/dev/null 2>&1 || exec \"$1\"" >/dev/null 2>&1 &
+    }
 
     # Launch everything at once (parallel). For apps we launch directly (kitty)
     # we record the launched PID -> target workspace, so each window lands on its
@@ -215,7 +237,7 @@ let
               fi
             fi
           fi
-          setsid sh -c "gtk-launch \"$app\" >/dev/null 2>&1 || exec \"$app\"" >/dev/null 2>&1 &
+          launch_app "$app"
           ;;
         *)
           if [ "$app" = "kitty" ]; then
@@ -234,7 +256,7 @@ let
             pid2ws[$!]="$ws"
             disown
           else
-            setsid sh -c "gtk-launch \"$app\" >/dev/null 2>&1 || exec \"$app\"" >/dev/null 2>&1 &
+            launch_app "$app"
           fi
           ;;
       esac
@@ -246,7 +268,12 @@ let
     # pass below. The loop ends once all are placed, or after an 8s idle gap.
     placed=0
     while [ "$placed" -lt "$total" ]; do
-      IFS=$'\t' read -r -t 8 -u "$sub" app pid cid || break
+      # Hand-split on tab (not `IFS=$'\t' read`): an event with an empty leading
+      # app_id field would otherwise collapse and shift pid/cid (same trap as the
+      # saved-file parser above).
+      IFS= read -r -t 8 -u "$sub" line || break
+      app="''${line%%$'\t'*}";  rest="''${line#*$'\t'}"
+      pid="''${rest%%$'\t'*}";  cid="''${rest#*$'\t'}"
       [ -n "''${cid:-}" ] || continue
       target=""
       if [ -n "''${pid:-}" ] && [ -n "''${pid2ws[$pid]:-}" ]; then
@@ -343,19 +370,6 @@ let
       # Keep restore.log bounded (it is appended every login that has Brave windows).
       [ -f "$log" ] && { tail -n 200 "$log" > "$log.t" 2>/dev/null && mv "$log.t" "$log" || rm -f "$log.t"; }
     fi
-
-    # Tear down the holding rules (sway has no per-rule removal, so reload re-reads
-    # the config without them). First sweep anything still parked on the holding
-    # workspace onto a real one, so a window that never got placed isn't left
-    # invisible there.
-    mapfile -t stray < <(swaymsg -t get_tree 2>/dev/null | jq -rc --argjson n "$HOLD" \
-      '.. | objects | select(.type == "workspace" and .num == $n)
-         | recurse(.nodes[]?, .floating_nodes[]?)
-         | select((.app_id // .window_properties.class // "") != "") | .id' 2>/dev/null)
-    for cid in "''${stray[@]}"; do
-      swaymsg "[con_id=$cid] move container to workspace number 1" >/dev/null 2>&1
-    done
-    swaymsg reload >/dev/null 2>&1 || true
   '';
 in
 {
