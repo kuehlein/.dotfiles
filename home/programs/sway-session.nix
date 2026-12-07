@@ -127,7 +127,16 @@ let
     entries=()
     braveWanted=()
     total=0
-    while IFS=$'\t' read -r ws app cwd title; do
+    # Split each line on TAB by hand rather than `IFS=$'\t' read`: tab is an
+    # IFS-whitespace character, so read collapses the empty cwd field of a Brave
+    # line ("<ws>\t<app>\t\t<title>") into a single delimiter — the title then
+    # lands in cwd and the real title is lost. That silently blanked every Brave
+    # title and sent restore to random first-come placement (the whole shuffle).
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      ws="''${line%%$'\t'*}";  line="''${line#*$'\t'}"
+      app="''${line%%$'\t'*}"; line="''${line#*$'\t'}"
+      cwd="''${line%%$'\t'*}"; title="''${line#*$'\t'}"
       [ -n "''${ws:-}" ] && [ -n "''${app:-}" ] || continue
       entries+=("$ws"$'\t'"$app"$'\t'"''${cwd:-}")
       total=$(( total + 1 ))
