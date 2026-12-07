@@ -58,9 +58,16 @@ let
     # snapshot with one taken before Brave settled — the race that was blanking
     # titles and scrambling Brave placement on restore.
     brave_unready=0
+    brave_titles=""
     while IFS=$'\t' read -r ws app pid title; do
       [ -n "$ws" ] && [ -n "$app" ] || continue
-      [ "$app" = "brave-browser" ] && [ -z "''${title:-}" ] && brave_unready=1
+      if [ "$app" = "brave-browser" ]; then
+        brave_titles="$brave_titles|''${title:-}"
+        # Blank OR all-whitespace => the window hasn't settled (mid session-restore,
+        # or being torn down at reboot). Its title can't be matched on restore, so
+        # flag the snapshot and let the guard below keep the prior good one.
+        [[ "''${title:-}" =~ ^[[:space:]]*$ ]] && brave_unready=1
+      fi
       cwd=""
       if [ "$app" = "kitty" ] && [ "''${pid:-0}" -gt 0 ]; then
         # kitty has several children (shell + `kitten` helpers); read the cwd
@@ -81,13 +88,22 @@ let
     # this adds: don't let a snapshot taken while a Brave window has no title yet
     # overwrite a good one either. Either way a prior good snapshot survives, and
     # the 30s backstop takes a clean one moments later once Brave has settled.
+    # Diagnostic log (bounded): one line per run recording the decision and the
+    # Brave titles seen, so a post-reboot read of save.log shows exactly what the
+    # last pre-reboot snapshot captured. Trimmed to the most recent lines.
+    log="$dir/save.log"
+    ts="$(date '+%F %T')"
     if [ ! -s "$tmp" ]; then
       rm -f "$tmp"
+      printf '%s SKIP empty-snapshot\n' "$ts" >> "$log"
     elif [ "$brave_unready" = "1" ] && [ -s "$out" ]; then
       rm -f "$tmp"
+      printf '%s SKIP brave-unready titles=%s\n' "$ts" "$brave_titles" >> "$log"
     else
       mv "$tmp" "$out"
+      printf '%s WROTE brave=%s\n' "$ts" "$brave_titles" >> "$log"
     fi
+    if [ -f "$log" ]; then tail -n 200 "$log" > "$log.t" 2>/dev/null && mv "$log.t" "$log" || rm -f "$log.t"; fi
   '';
 
   restore = pkgs.writeShellScriptBin "sway-session-restore" ''
