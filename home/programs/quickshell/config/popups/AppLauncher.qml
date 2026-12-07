@@ -42,8 +42,8 @@ PopupWindow {
     Rectangle {
         id: frame
         opacity: 0
-        //anchors.fill: parent
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom // sit just above the bottom taskbar (popup opens upward)
         implicitHeight: 350
         implicitWidth: root.popupWidth
         color: Config.colors.base
@@ -227,13 +227,13 @@ PopupWindow {
 
     function openAppLauncher() {
         root.visible = true;
-        root.currentApps = Utils.AppSearch.fuzzyQuery("A");
+        root.currentApps = Utils.AppSearch.fuzzyQuery(""); // all apps (Fuzzy all:true)
         searchInput.text = "";
         openAnimation.start();
     }
 
     function closeAppLauncher() {
         closeAnimation.start();
-        Config.currentPopup = Config.SystemPopup.None;
+        // state reset (root.currentPopup -> None) is handled by Bar.closeAllPopups
     }
 }

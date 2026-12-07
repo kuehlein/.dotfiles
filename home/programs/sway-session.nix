@@ -53,8 +53,11 @@ let
     # reopen there, and note when an editor (nvim) is running in it so restore
     # can relaunch it (its own per-dir session then restores buffers/splits).
     # The title is kept for browsers (matched back to their workspace).
-    tmp="$out.tmp"
-    : > "$tmp"
+    # Unique temp per run + atomic same-dir rename: the Start-menu save (the binary)
+    # and the 30s backstop (the systemd unit) are uncoordinated, so a fixed temp path
+    # could let one truncate the other's partial write at the logout save.
+    tmp="$(mktemp "$dir/windows.XXXXXX")"
+    trap 'rm -f "$tmp"' EXIT  # no orphan temp if we're killed mid-write
     # Brave is matched back to its workspace by window title at restore. A Brave
     # window with no title yet is mid-load (typically just after its OWN session
     # restore on the previous boot): snapshotting it would store a blank,
@@ -275,11 +278,13 @@ let
       # Keep going (up to ~15s) until all are placed or no more titles appear.
       # Windows whose title never matches (changed since save) keep their
       # first-come workspace from the loop above.
+      # usedWin persists ACROSS rounds: once a live window is placed it must not be
+      # re-grabbed (and double-moved) by another saved entry with the same title in a
+      # later round — resetting it per round caused exactly that.
       declare -A usedWin
       remaining=( "''${braveWanted[@]}" )
       deadline=$(( SECONDS + 15 ))
       while [ "''${#remaining[@]}" -gt 0 ] && [ "$SECONDS" -lt "$deadline" ]; do
-        usedWin=()
         mapfile -t bwins < <(swaymsg -t get_tree 2>/dev/null | jq -rc '.. | objects | select((.app_id // "") == "brave-browser") | [.id, (.name // "")] | @tsv' 2>/dev/null)
         next=()
         for w in "''${remaining[@]}"; do
