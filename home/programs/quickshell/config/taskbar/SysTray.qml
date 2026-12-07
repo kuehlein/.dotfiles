@@ -8,35 +8,34 @@ import QtQuick.Effects
 
 import ".."
 
+/* [nixos fork] Win95 notification area: volume + battery as themed Material
+ * Symbols glyphs (icon-only, like the real Win95 tray — the battery glyph
+ * reflects charge level and the speaker reflects mute, no inline numbers), then
+ * the SNI tray icons (flat, no drop shadow), then the clock. Sits inside the
+ * sunken well in Bar.qml. */
 RowLayout {
     id: sysTrayRow
-    anchors.right: parent.right
-    anchors.verticalCenter: parent.verticalCenter
-    anchors.rightMargin: 12
+    anchors.centerIn: parent
+    spacing: 8
 
-    // Volume indicator using pactl
+    // Volume: speaker glyph. volume_off when muted, else volume_up.
     Text {
-        id: volumeText
-        Layout.rightMargin: 8
-        property string volumeOutput: ""
-
-        text: volumeOutput || "🔊 --"
+        id: volume
+        property bool muted: false
+        text: muted ? "" : ""
+        font.family: iconFont.name
+        font.pixelSize: 18
         color: Config.colors.text
-        font.pixelSize: Config.settings.bar.fontSize
         verticalAlignment: Text.AlignVCenter
 
         Process {
             id: volumeProcess
             running: true
-            command: ["sh", "-c", "pactl get-sink-volume @DEFAULT_SINK@ | grep -oP '\\d+%' | head -1"]
-
+            command: ["sh", "-c", "pactl get-sink-mute @DEFAULT_SINK@"]
             stdout: SplitParser {
-                onRead: data => {
-                    volumeText.volumeOutput = "🔊 " + data.trim()
-                }
+                onRead: data => volume.muted = data.indexOf("yes") !== -1
             }
         }
-
         Timer {
             interval: 2000
             running: true
@@ -45,60 +44,73 @@ RowLayout {
         }
     }
 
-    // Battery indicator using acpi
+    // Battery: glyph reflects charge level + charging state (Win95 power-meter
+    // style — the icon conveys roughly how full it is; no number).
     Text {
-        id: batteryText
-        Layout.rightMargin: 8
-        property string batteryOutput: ""
-        property bool lowBatteryNotified: false
-        property int lastBatteryLevel: 100
+        id: battery
+        property int level: 100
+        property bool charging: false
+        property bool lowNotified: false
 
-        text: batteryOutput || "🔋 --"
+        text: charging ? ""      // battery_charging_full
+            : level <= 10 ? ""   // battery_alert
+            : level <= 24 ? ""   // battery_1_bar
+            : level <= 39 ? ""   // battery_2_bar
+            : level <= 54 ? ""   // battery_3_bar
+            : level <= 69 ? ""   // battery_4_bar
+            : level <= 84 ? ""   // battery_5_bar
+            : level <= 97 ? ""   // battery_6_bar
+            : ""                 // battery_full
+        font.family: iconFont.name
+        font.pixelSize: 18
         color: Config.colors.text
-        font.pixelSize: Config.settings.bar.fontSize
         verticalAlignment: Text.AlignVCenter
 
         Process {
-            id: batteryNotifyProcess
+            id: batteryNotify
             command: ["notify-send", "-u", "critical", "-i", "battery-low", "Low Battery", "Battery at 10% — plug in your charger."]
         }
-
+        // Charge %.
         Process {
-            id: batteryProcess
+            id: capacityProcess
             running: true
-            command: ["sh", "-c", "cat /sys/class/power_supply/BAT0/capacity 2>/dev/null || echo '--'"]
-
+            command: ["sh", "-c", "cat /sys/class/power_supply/BAT0/capacity 2>/dev/null || echo 100"]
             stdout: SplitParser {
                 onRead: data => {
-                    var percent = data.trim()
-                    if (percent !== "--") {
-                        var level = parseInt(percent)
-                        batteryText.batteryOutput = "🔋 " + percent + "%"
-
-                        // Reset notification flag when battery recovers above 20%
-                        if (level > 20) {
-                            batteryText.lowBatteryNotified = false
-                        }
-
-                        if (level <= 10 && !batteryText.lowBatteryNotified) {
-                            batteryNotifyProcess.running = true
-                            batteryText.lowBatteryNotified = true
-                        }
-
-                        batteryText.lastBatteryLevel = level
+                    var n = parseInt(data.trim());
+                    if (isNaN(n))
+                        return;
+                    battery.level = n;
+                    if (n > 20)
+                        battery.lowNotified = false;
+                    if (n <= 10 && !battery.charging && !battery.lowNotified) {
+                        batteryNotify.running = true;
+                        battery.lowNotified = true;
                     }
                 }
             }
         }
-
+        // Charging / discharging.
+        Process {
+            id: statusProcess
+            running: true
+            command: ["sh", "-c", "cat /sys/class/power_supply/BAT0/status 2>/dev/null || echo Unknown"]
+            stdout: SplitParser {
+                onRead: data => battery.charging = data.trim() === "Charging"
+            }
+        }
         Timer {
             interval: 5000
             running: true
             repeat: true
-            onTriggered: batteryProcess.running = true
+            onTriggered: {
+                capacityProcess.running = true;
+                statusProcess.running = true;
+            }
         }
     }
 
+    // SNI tray icons — flat (no drop shadow); desaturated when monochrome is set.
     Repeater {
         id: sysTray
         model: SystemTray.items
@@ -110,34 +122,18 @@ RowLayout {
             implicitHeight: Config.settings.bar.trayIconSize
 
             onClicked: event => {
-                switch (event.button) {
-                case Qt.LeftButton:
-                    if (item.hasMenu) {
-                        menu.open();
-                    }
-                    break;
-                case Qt.RightButton:
-                    if (item.hasMenu) {
-                        menu.open();
-                    }
-                    break;
-                }
-
+                if (item.hasMenu)
+                    menu.open();
                 event.accepted = true;
             }
 
-            // TODO: Create a bespoke menu design instead of using QsMenu.
+            // TODO: bespoke Win95 menu instead of QsMenu.
             QsMenuAnchor {
                 id: menu
-
                 menu: trayItem.item.menu
                 anchor.window: taskbar
-
-                // Yes I know, this is a confusing way to get the position for the menu, but that's
-                // just how Qt is.
-                anchor.rect.x: taskbar.width - (sysTrayRow.width + clockWidget.width - trayItem.x)
+                anchor.rect.x: taskbar.width - (sysTrayRow.width - trayItem.x)
                 anchor.rect.y: taskbar.height - 10
-
                 anchor.rect.height: trayItem.height
                 anchor.edges: Edges.Bottom
             }
@@ -145,28 +141,17 @@ RowLayout {
             IconImage {
                 id: trayIcon
                 source: trayItem.item.icon
-                anchors.centerIn: parent
-                width: parent.width
-                height: parent.height
-                visible: false
+                anchors.fill: parent
+                visible: !Config.settings.bar.monochromeTrayIcons
             }
             Loader {
                 anchors.fill: trayIcon
+                active: Config.settings.bar.monochromeTrayIcons
                 sourceComponent: MultiEffect {
                     source: trayIcon
-                    saturation: Config.settings.bar.monochromeTrayIcons ? -1.0 : 0
-                    contrast: Config.settings.bar.monochromeTrayIcons ? 0.7 : 0.0
-                    opacity: mouse.hovered || menu.visible ? 1 : 0.7
-                    blurEnabled: false
-                    shadowEnabled: true
-
-                    shadowBlur: 0
-                    blurMax: 1
-                    shadowScale: 1
-                    shadowVerticalOffset: 1
-                    shadowHorizontalOffset: 1
-                    shadowOpacity: 1
-                    shadowColor: "black"
+                    saturation: -1.0
+                    contrast: 0.7
+                    opacity: mouse.hovered || menu.visible ? 1 : 0.8
                 }
             }
             HoverHandler {
@@ -176,6 +161,7 @@ RowLayout {
             }
         }
     }
+
     ClockWidget {
         id: clockWidget
     }

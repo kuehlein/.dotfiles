@@ -148,73 +148,29 @@ Scope {
 
                 /*=== ============================= ===*/
 
-                /*=== Clock (far right, sunken frame) — Win95 ===*/
-                Item {
-                    id: clockArea
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: parent.right
-                    anchors.rightMargin: 12
-                    height: parent.height - root.wellInset
-                    width: clock.width + 20
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.bottomMargin: -2
-                        color: "transparent"
-                        Rectangle {
-                            anchors.fill: parent
-                            color: Config.colors.shadow
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            color: "transparent"
-                            border.width: 1
-                            z: -5
-                            anchors.margins: -1
-                            anchors.bottomMargin: 1
-                        }
-                    }
-                    ClockWidget {
-                        id: clock
-                        anchors.centerIn: parent
-                    }
-                }
-
                 /*=== LOCAL FORK (Chicago95): scratchpad indicator ===*/
                 Scratchpad {
                     id: scratchpad
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: test.left
+                    anchors.right: trayWell.left
                     anchors.rightMargin: scratchpad.visible ? 6 : 0
                 }
                 /*=== ============================== ===*/
 
-                /*=== System Tray & Background for it ===*/
+                /*=== Notification area: tray icons + clock in a sunken Win95 well ===*/
                 Item {
-                    id: test
+                    id: trayWell
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: clockArea.left
-                    anchors.rightMargin: 6
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
                     height: parent.height - root.wellInset
-                    width: sysTray.width + 18
+                    width: sysTray.width + 16
                     Rectangle {
-                        id: background
-                        anchors.fill: test
-
-                        anchors.bottomMargin: -2
-                        color: "transparent"
-                        Rectangle {
-                            anchors.fill: background
-                            border.width: 0
-                            color: Config.colors.shadow
-                        }
-                        Rectangle {
-                            anchors.fill: background
-                            color: "transparent"
-                            border.width: 1
-                            z: -5
-                            anchors.margins: -1
-                            anchors.bottomMargin: 1
-                        }
+                        anchors.fill: parent
+                        color: Config.colors.base
+                    }
+                    Bevel {
+                        sunken: true
                     }
                     SysTray {
                         id: sysTray
