@@ -339,6 +339,9 @@ let
           done
         done
       done
+
+      # Keep restore.log bounded (it is appended every login that has Brave windows).
+      [ -f "$log" ] && { tail -n 200 "$log" > "$log.t" 2>/dev/null && mv "$log.t" "$log" || rm -f "$log.t"; }
     fi
 
     # Tear down the holding rules (sway has no per-rule removal, so reload re-reads

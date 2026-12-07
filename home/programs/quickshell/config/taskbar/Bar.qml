@@ -256,9 +256,4 @@ Scope {
             /*=== =================== ===*/
         }
     }
-
-    enum SystemPopups {
-        Startmenu,
-        None
-    }
 }

@@ -24,7 +24,6 @@
 
     # Accent (the active title-bar navy)
     primary = "000080";
-    cursor  = "000080";
 
     # Selection (navy fill, white text — the Win95 highlight)
     selection     = "000080";
