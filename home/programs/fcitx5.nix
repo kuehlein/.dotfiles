@@ -1,15 +1,17 @@
 # fcitx5 input methods for kuehlein: US keyboard + Chinese (Pinyin) + Korean
 # (Hangul). The engines ship via i18n.inputMethod.fcitx5.addons in
-# modules/system/packages.nix (fcitx5-chinese-addons, fcitx5-hangul). Switch
-# between them with the fcitx5 hotkey (Ctrl+Space toggles; Super+Space
-# enumerates) or the taskbar language indicator's menu.
+# modules/system/packages.nix (fcitx5-chinese-addons, fcitx5-hangul).
 #
-# fcitx5 wants a WRITABLE profile (it persists the active method), so we seed it
-# on activation instead of symlinking a read-only store file. This rewrites the
-# profile on every `switch`, so change input methods HERE, not in
-# fcitx5-configtool (its edits won't survive the next switch). Takes effect
-# after a relogin or `fcitx5 -r`.
-{ lib, ... }:
+# Switch at runtime with the fcitx5 hotkey (Ctrl+Space toggles the last-used
+# method; Super+Space enumerates all three) or the taskbar language indicator's
+# menu. The DefaultIM in the profile only decides which one is active at login.
+#
+# We SEED the profile with the three methods only if it doesn't already list
+# them, so we never clobber the user's own fcitx5 changes (default method,
+# order, per-program state) on a later `switch`. The profile stays a normal
+# writable file that fcitx5 and fcitx5-configtool own. Takes effect on the next
+# relogin (or `fcitx5 -r`).
+{ lib, pkgs, ... }:
 let
   profileFile = builtins.toFile "fcitx5-profile" ''
     [Groups/0]
@@ -35,7 +37,9 @@ let
 in {
   home.activation.fcitx5Profile = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     run mkdir -p "$HOME/.config/fcitx5"
-    run cp -f ${profileFile} "$HOME/.config/fcitx5/profile"
-    run chmod 0644 "$HOME/.config/fcitx5/profile"
+    if ! ${pkgs.gnugrep}/bin/grep -q '^Name=pinyin' "$HOME/.config/fcitx5/profile" 2>/dev/null; then
+      run cp -f ${profileFile} "$HOME/.config/fcitx5/profile"
+      run chmod 0644 "$HOME/.config/fcitx5/profile"
+    fi
   '';
 }
