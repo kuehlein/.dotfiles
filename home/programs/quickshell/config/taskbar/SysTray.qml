@@ -305,13 +305,19 @@ Item {
             }
         }
 
-        // --- Language indicator, far right: the current method's flag; click
-        //     opens a menu to pick a language. Read from fcitx5-remote, switched
-        //     via fcitx5's D-Bus controller (reliable because fcitx5.nix sets
-        //     ShareInputState=All, i.e. one global method, not per-window). ---
+        // --- Language indicator, far right: the flag of the CHOSEN input
+        //     method. Click opens a menu to pick a language; the menu switches
+        //     via fcitx5's D-Bus controller. We deliberately DON'T poll the live
+        //     method: its name flips to keyboard-us whenever the method is
+        //     deactivated — nvim's modal toggle (neovim-config lua/ime.lua) or a
+        //     focus-follows-mouse hover landing on a context with no method —
+        //     which made the flag flicker. So the indicator tracks the choice,
+        //     and starts on the login default (English); it won't reflect a
+        //     switch made with the fcitx5 hotkey rather than this menu. ---
         Item {
             id: lang
-            property string im: "keyboard-us"
+            property string im: "keyboard-us" // chosen method; set from the menu
+
             implicitWidth: root.iconSize + 4
             implicitHeight: root.iconSize
             Layout.preferredWidth: implicitWidth
@@ -332,21 +338,6 @@ Item {
                 font.pixelSize: root.iconSize
             }
 
-            Process {
-                id: imProcess
-                running: true
-                command: ["sh", "-c", "fcitx5-remote -n"]
-                stdout: SplitParser {
-                    onRead: data => lang.im = data.trim()
-                }
-            }
-            Timer {
-                interval: 1500
-                running: true
-                repeat: true
-                onTriggered: imProcess.running = true
-            }
-
             MouseArea {
                 anchors.fill: parent
                 hoverEnabled: true
@@ -355,7 +346,6 @@ Item {
                 onExited: root.hideTip()
                 onClicked: {
                     langMenu.anchorX = lang.mapToItem(null, 0, 0).x + lang.width / 2;
-                    imProcess.running = true;
                     langMenu.visible = !langMenu.visible;
                 }
             }
