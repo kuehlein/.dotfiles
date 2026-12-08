@@ -260,8 +260,8 @@ Item {
             }
         }
 
-        // --- Language / input-method indicator (SNI, e.g. fcitx5), far right.
-        //     Left-click opens its menu (switch IM / configure). ---
+        // --- Generic SNI tray icons. fcitx5 ("Fcitx") is filtered out here and
+        //     shown as the custom language indicator below instead. ---
         Repeater {
             id: sysTray
             model: SystemTray.items
@@ -269,13 +269,15 @@ Item {
             MouseArea {
                 id: trayItem
                 property SystemTrayItem item: modelData
-                Layout.preferredWidth: root.iconSize
+                property bool hidden: item.id === "Fcitx"
+                visible: !hidden
+                Layout.preferredWidth: hidden ? 0 : root.iconSize
                 Layout.preferredHeight: root.iconSize
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
 
-                onEntered: root.showTip(trayItem, item.title && item.title.length > 0 ? item.title : "Input method")
+                onEntered: root.showTip(trayItem, item.title && item.title.length > 0 ? item.title : "")
                 onExited: root.hideTip()
                 onClicked: event => {
                     if (item.hasMenu)
@@ -299,6 +301,65 @@ Item {
                     source: trayItem.item.icon
                     anchors.fill: parent
                     opacity: trayItem.containsMouse || menu.visible ? 1 : 0.9
+                }
+            }
+        }
+
+        // --- Language indicator (EN / 中 / 한), far right. Click cycles the
+        //     fcitx5 methods via its D-Bus controller (reliable, unlike the SNI
+        //     tray menu). Current method is polled from fcitx5-remote. ---
+        Item {
+            id: lang
+            property string im: "keyboard-us"
+            readonly property var order: ["keyboard-us", "pinyin", "hangul"]
+            implicitWidth: Math.max(root.iconSize, langText.implicitWidth + 4)
+            implicitHeight: root.iconSize
+            Layout.preferredWidth: implicitWidth
+            Layout.preferredHeight: root.iconSize
+
+            function label(im) {
+                return im === "pinyin" ? "Chinese (Pinyin)"
+                    : im === "hangul" ? "Korean (Hangul)" : "English (US)";
+            }
+
+            Text {
+                id: langText
+                anchors.centerIn: parent
+                text: lang.im === "pinyin" ? "中" : lang.im === "hangul" ? "한" : "EN"
+                font.family: lang.im === "keyboard-us" ? fontMonaco.name : "Noto Sans CJK SC"
+                font.pixelSize: Config.settings.bar.fontSize + 2
+                renderType: Text.NativeRendering
+                color: Config.colors.text
+            }
+
+            Process {
+                id: imProcess
+                running: true
+                command: ["sh", "-c", "fcitx5-remote -n"]
+                stdout: SplitParser {
+                    onRead: data => lang.im = data.trim()
+                }
+            }
+            Timer {
+                interval: 1500
+                running: true
+                repeat: true
+                onTriggered: imProcess.running = true
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onEntered: root.showTip(lang, lang.label(lang.im))
+                onExited: root.hideTip()
+                onClicked: {
+                    var i = lang.order.indexOf(lang.im);
+                    var next = lang.order[(i + 1) % lang.order.length];
+                    Quickshell.execDetached(["busctl", "--user", "call", "org.fcitx.Fcitx5",
+                        "/controller", "org.fcitx.Fcitx.Controller1", "SetCurrentIM", "s", next]);
+                    lang.im = next; // optimistic; the poll corrects
+                    root.showTip(lang, lang.label(next));
                 }
             }
         }
