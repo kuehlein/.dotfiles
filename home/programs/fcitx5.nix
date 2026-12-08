@@ -57,5 +57,9 @@ in {
         run sh -c "printf '[Behavior]\nShareInputState=All\n' >> '$cfg'"
       fi
     fi
+
+    # Reload fcitx5 so config/profile changes apply without a full relogin
+    # (no-op if fcitx5 isn't running, e.g. activating from a TTY).
+    run sh -c "fcitx5-remote -r >/dev/null 2>&1 || true"
   '';
 }
