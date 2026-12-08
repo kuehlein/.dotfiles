@@ -11,6 +11,11 @@
 # order, per-program state) on a later `switch`. The profile stays a normal
 # writable file that fcitx5 and fcitx5-configtool own. Takes effect on the next
 # relogin (or `fcitx5 -r`).
+#
+# We also force Behavior/ShareInputState=All (one global input method, not
+# per-window), so the taskbar language indicator can read + switch the method
+# reliably — without it the method is per-window and the bar always sees
+# keyboard-us.
 { lib, pkgs, ... }:
 let
   profileFile = builtins.toFile "fcitx5-profile" ''
@@ -40,6 +45,17 @@ in {
     if ! ${pkgs.gnugrep}/bin/grep -q '^Name=pinyin' "$HOME/.config/fcitx5/profile" 2>/dev/null; then
       run cp -f ${profileFile} "$HOME/.config/fcitx5/profile"
       run chmod 0644 "$HOME/.config/fcitx5/profile"
+    fi
+
+    cfg="$HOME/.config/fcitx5/config"
+    if ! ${pkgs.gnugrep}/bin/grep -q '^ShareInputState=All' "$cfg" 2>/dev/null; then
+      if ${pkgs.gnugrep}/bin/grep -q '^ShareInputState=' "$cfg" 2>/dev/null; then
+        run ${pkgs.gnused}/bin/sed -i 's/^ShareInputState=.*/ShareInputState=All/' "$cfg"
+      elif ${pkgs.gnugrep}/bin/grep -q '^\[Behavior\]' "$cfg" 2>/dev/null; then
+        run ${pkgs.gnused}/bin/sed -i '/^\[Behavior\]/a ShareInputState=All' "$cfg"
+      else
+        run sh -c "printf '[Behavior]\nShareInputState=All\n' >> '$cfg'"
+      fi
     fi
   '';
 }

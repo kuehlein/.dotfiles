@@ -305,31 +305,31 @@ Item {
             }
         }
 
-        // --- Language indicator (EN / 中 / 한), far right. Click cycles the
-        //     fcitx5 methods via its D-Bus controller (reliable, unlike the SNI
-        //     tray menu). Current method is polled from fcitx5-remote. ---
+        // --- Language indicator, far right: the current method's flag; click
+        //     opens a menu to pick a language. Read from fcitx5-remote, switched
+        //     via fcitx5's D-Bus controller (reliable because fcitx5.nix sets
+        //     ShareInputState=All, i.e. one global method, not per-window). ---
         Item {
             id: lang
             property string im: "keyboard-us"
-            readonly property var order: ["keyboard-us", "pinyin", "hangul"]
-            implicitWidth: Math.max(root.iconSize, langText.implicitWidth + 4)
+            implicitWidth: root.iconSize + 4
             implicitHeight: root.iconSize
             Layout.preferredWidth: implicitWidth
             Layout.preferredHeight: root.iconSize
 
+            function flag(im) {
+                return im === "pinyin" ? "🇨🇳" : im === "hangul" ? "🇰🇷" : "🇺🇸";
+            }
             function label(im) {
                 return im === "pinyin" ? "Chinese (Pinyin)"
                     : im === "hangul" ? "Korean (Hangul)" : "English (US)";
             }
 
             Text {
-                id: langText
                 anchors.centerIn: parent
-                text: lang.im === "pinyin" ? "中" : lang.im === "hangul" ? "한" : "EN"
-                font.family: lang.im === "keyboard-us" ? fontMonaco.name : "Noto Sans CJK SC"
-                font.pixelSize: Config.settings.bar.fontSize + 2
-                renderType: Text.NativeRendering
-                color: Config.colors.text
+                text: lang.flag(lang.im)
+                font.family: "Noto Color Emoji"
+                font.pixelSize: root.iconSize
             }
 
             Process {
@@ -354,12 +354,9 @@ Item {
                 onEntered: root.showTip(lang, lang.label(lang.im))
                 onExited: root.hideTip()
                 onClicked: {
-                    var i = lang.order.indexOf(lang.im);
-                    var next = lang.order[(i + 1) % lang.order.length];
-                    Quickshell.execDetached(["busctl", "--user", "call", "org.fcitx.Fcitx5",
-                        "/controller", "org.fcitx.Fcitx.Controller1", "SetCurrentIM", "s", next]);
-                    lang.im = next; // optimistic; the poll corrects
-                    root.showTip(lang, lang.label(next));
+                    langMenu.anchorX = lang.mapToItem(null, 0, 0).x + lang.width / 2;
+                    imProcess.running = true;
+                    langMenu.visible = !langMenu.visible;
                 }
             }
         }
@@ -498,6 +495,75 @@ Item {
                     renderType: Text.NativeRendering
                     font.pixelSize: Config.settings.bar.fontSize
                     color: Config.colors.text
+                }
+            }
+        }
+    }
+
+    // --- Language selection menu, opened from the language indicator ---
+    PopupWindow {
+        id: langMenu
+        property real anchorX: 0
+        visible: false
+        anchor.window: taskbar
+        anchor.rect.x: Math.max(2, langMenu.anchorX - langMenu.implicitWidth / 2)
+        anchor.rect.y: -langMenu.implicitHeight - 3
+        implicitWidth: 138
+        implicitHeight: menuCol.implicitHeight + 6
+        color: Config.colors.base
+
+        Bevel {}
+
+        Column {
+            id: menuCol
+            anchors.centerIn: parent
+            width: parent.width - 6
+
+            Repeater {
+                model: [
+                    { im: "keyboard-us", flag: "🇺🇸", name: "English" },
+                    { im: "pinyin", flag: "🇨🇳", name: "Chinese" },
+                    { im: "hangul", flag: "🇰🇷", name: "Korean" }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    width: menuCol.width
+                    height: 24
+                    color: itemHover.hovered ? Config.colors.accent : "transparent"
+
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: 6
+                        spacing: 8
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.flag
+                            font.family: "Noto Color Emoji"
+                            font.pixelSize: 15
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.name
+                            font.family: fontMonaco.name
+                            renderType: Text.NativeRendering
+                            font.pixelSize: Config.settings.bar.fontSize
+                            color: itemHover.hovered ? Config.colors.highlight : Config.colors.text
+                        }
+                    }
+                    HoverHandler {
+                        id: itemHover
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            Quickshell.execDetached(["busctl", "--user", "call", "org.fcitx.Fcitx5",
+                                "/controller", "org.fcitx.Fcitx.Controller1", "SetCurrentIM", "s", modelData.im]);
+                            lang.im = modelData.im;
+                            langMenu.visible = false;
+                        }
+                    }
                 }
             }
         }
