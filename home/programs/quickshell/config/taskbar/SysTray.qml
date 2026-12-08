@@ -209,6 +209,7 @@ Item {
         Image {
             id: volume
             property bool muted: false
+            property int level: 50
             source: Quickshell.iconPath(muted ? "audio-volume-muted" : "audio-volume-high", true)
             sourceSize.width: root.iconSize
             sourceSize.height: root.iconSize
@@ -225,23 +226,39 @@ Item {
                     onRead: data => volume.muted = data.indexOf("yes") !== -1
                 }
             }
+            Process {
+                id: volLevelProcess
+                running: true
+                command: ["sh", "-c", "pactl get-sink-volume @DEFAULT_SINK@ | grep -o '[0-9]*%' | head -1 | tr -d '%'"]
+                stdout: SplitParser {
+                    onRead: data => {
+                        var n = parseInt(data.trim());
+                        if (!isNaN(n))
+                            volume.level = n;
+                    }
+                }
+            }
             Timer {
                 interval: 2000
                 running: true
                 repeat: true
-                onTriggered: volumeProcess.running = true
+                onTriggered: {
+                    volumeProcess.running = true;
+                    volLevelProcess.running = true;
+                }
             }
 
+            // Click opens the Win95 volume slider; scroll still nudges volume.
             MouseArea {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onEntered: root.showTip(volume, volume.muted ? "Volume (muted)" : "Volume")
+                onEntered: root.showTip(volume, "Volume " + volume.level + "%" + (volume.muted ? " (muted)" : ""))
                 onExited: root.hideTip()
                 onClicked: {
-                    Quickshell.execDetached(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"]);
-                    volume.muted = !volume.muted; // optimistic; the poll corrects it
-                    root.showTip(volume, volume.muted ? "Volume (muted)" : "Volume");
+                    volPopup.volCenterX = volume.mapToItem(null, 0, 0).x + volume.width / 2;
+                    volLevelProcess.running = true;
+                    volPopup.visible = !volPopup.visible;
                 }
             }
             WheelHandler {
@@ -321,6 +338,114 @@ Item {
                 font.family: fontMonaco.name
                 renderType: Text.NativeRendering
                 font.pixelSize: Config.settings.bar.fontSize
+            }
+        }
+    }
+
+    // --- Win95 volume control, opened by clicking the speaker ---
+    PopupWindow {
+        id: volPopup
+        property real volCenterX: 0
+        visible: false
+        anchor.window: taskbar
+        anchor.rect.x: Math.max(2, volPopup.volCenterX - volPopup.implicitWidth / 2)
+        anchor.rect.y: -volPopup.implicitHeight - 3
+        implicitWidth: 58
+        implicitHeight: 154
+        color: Config.colors.base
+
+        Bevel {}
+
+        Column {
+            anchors.centerIn: parent
+            spacing: 6
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "Volume"
+                font.family: fontMonaco.name
+                renderType: Text.NativeRendering
+                font.pixelSize: Config.settings.bar.fontSize
+                color: Config.colors.text
+            }
+
+            // Vertical slider: sunken track + raised thumb; click/drag to set.
+            Item {
+                width: 24
+                height: 82
+                anchors.horizontalCenter: parent.horizontalCenter
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 6
+                    height: parent.height
+                    color: Config.colors.base
+                    Bevel { sunken: true }
+                }
+                Rectangle {
+                    width: 20
+                    height: 9
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: (1 - volume.level / 100) * (parent.height - height)
+                    color: Config.colors.base
+                    Bevel {}
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    function setLevel(my) {
+                        var frac = 1 - (my / height);
+                        var v = Math.round(Math.max(0, Math.min(1, frac)) * 100);
+                        volume.level = v;
+                        Quickshell.execDetached(["pactl", "set-sink-volume", "@DEFAULT_SINK@", v + "%"]);
+                    }
+                    onPressed: mouse => setLevel(mouse.y)
+                    onPositionChanged: mouse => {
+                        if (pressed)
+                            setLevel(mouse.y);
+                    }
+                }
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: volume.level + "%"
+                font.family: fontMonaco.name
+                renderType: Text.NativeRendering
+                font.pixelSize: Config.settings.bar.fontSize
+                color: Config.colors.text
+            }
+
+            // Mute checkbox.
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 4
+                Rectangle {
+                    width: 12
+                    height: 12
+                    color: Config.colors.base
+                    Bevel { sunken: true }
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 6
+                        height: 6
+                        color: Config.colors.text
+                        visible: volume.muted
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            Quickshell.execDetached(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"]);
+                            volume.muted = !volume.muted;
+                        }
+                    }
+                }
+                Text {
+                    text: "Mute"
+                    font.family: fontMonaco.name
+                    renderType: Text.NativeRendering
+                    font.pixelSize: Config.settings.bar.fontSize
+                    color: Config.colors.text
+                }
             }
         }
     }
