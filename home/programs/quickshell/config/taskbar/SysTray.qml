@@ -218,23 +218,18 @@ Item {
             fillMode: Image.PreserveAspectFit
             smooth: true
 
+            // pipewire's wpctl (pactl isn't installed). One call gives both
+            // mute + level, e.g. "Volume: 0.90" or "Volume: 0.90 [MUTED]".
             Process {
-                id: volumeProcess
+                id: audioProcess
                 running: true
-                command: ["sh", "-c", "pactl get-sink-mute @DEFAULT_SINK@"]
-                stdout: SplitParser {
-                    onRead: data => volume.muted = data.indexOf("yes") !== -1
-                }
-            }
-            Process {
-                id: volLevelProcess
-                running: true
-                command: ["sh", "-c", "pactl get-sink-volume @DEFAULT_SINK@ | grep -o '[0-9]*%' | head -1 | tr -d '%'"]
+                command: ["sh", "-c", "wpctl get-volume @DEFAULT_AUDIO_SINK@"]
                 stdout: SplitParser {
                     onRead: data => {
-                        var n = parseInt(data.trim());
-                        if (!isNaN(n))
-                            volume.level = n;
+                        volume.muted = data.indexOf("MUTED") !== -1;
+                        var m = data.match(/([0-9.]+)/);
+                        if (m)
+                            volume.level = Math.round(parseFloat(m[1]) * 100);
                     }
                 }
             }
@@ -242,10 +237,7 @@ Item {
                 interval: 2000
                 running: true
                 repeat: true
-                onTriggered: {
-                    volumeProcess.running = true;
-                    volLevelProcess.running = true;
-                }
+                onTriggered: audioProcess.running = true
             }
 
             // Click opens the Win95 volume slider; scroll still nudges volume.
@@ -257,14 +249,14 @@ Item {
                 onExited: root.hideTip()
                 onClicked: {
                     volPopup.volCenterX = volume.mapToItem(null, 0, 0).x + volume.width / 2;
-                    volLevelProcess.running = true;
+                    audioProcess.running = true;
                     volPopup.visible = !volPopup.visible;
                 }
             }
             WheelHandler {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: event => Quickshell.execDetached(["pactl", "set-sink-volume", "@DEFAULT_SINK@",
-                    event.angleDelta.y > 0 ? "+5%" : "-5%"])
+                onWheel: event => Quickshell.execDetached(["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@",
+                    event.angleDelta.y > 0 ? "5%+" : "5%-"])
             }
         }
 
@@ -396,7 +388,7 @@ Item {
                         var frac = 1 - (my / height);
                         var v = Math.round(Math.max(0, Math.min(1, frac)) * 100);
                         volume.level = v;
-                        Quickshell.execDetached(["pactl", "set-sink-volume", "@DEFAULT_SINK@", v + "%"]);
+                        Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", (v / 100).toFixed(2)]);
                     }
                     onPressed: mouse => setLevel(mouse.y)
                     onPositionChanged: mouse => {
@@ -434,7 +426,7 @@ Item {
                     MouseArea {
                         anchors.fill: parent
                         onClicked: {
-                            Quickshell.execDetached(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"]);
+                            Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]);
                             volume.muted = !volume.muted;
                         }
                     }
