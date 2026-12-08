@@ -7,6 +7,7 @@
     ./programs/git.nix
     ./programs/gtk.nix
     ./programs/kitty.nix
+    ./programs/mako.nix
     ./programs/quickshell
     ./programs/presenterm.nix
     ./programs/sway.nix

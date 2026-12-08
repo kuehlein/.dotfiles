@@ -18,6 +18,43 @@ RowLayout {
 
     readonly property int iconSize: 16
 
+    // --- Notification bell: toggles mako do-not-disturb (slashed when on) ---
+    Image {
+        id: bell
+        property bool dnd: false
+        source: Qt.resolvedUrl(dnd ? "../icons/bell-dnd.svg" : "../icons/bell.svg")
+        sourceSize.width: sysTrayRow.iconSize
+        sourceSize.height: sysTrayRow.iconSize
+        Layout.preferredWidth: sysTrayRow.iconSize
+        Layout.preferredHeight: sysTrayRow.iconSize
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+
+        Process {
+            id: dndProcess
+            running: true
+            command: ["sh", "-c", "makoctl mode"]
+            stdout: StdioCollector {
+                onStreamFinished: bell.dnd = this.text.indexOf("do-not-disturb") !== -1
+            }
+        }
+        Timer {
+            interval: 3000
+            running: true
+            repeat: true
+            onTriggered: dndProcess.running = true
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                Quickshell.execDetached(["makoctl", "mode", "-t", "do-not-disturb"]);
+                bell.dnd = !bell.dnd; // optimistic; the poll corrects it
+            }
+        }
+    }
+
     // --- SNI application tray icons (e.g. fcitx5), in their own colours ---
     Repeater {
         id: sysTray
