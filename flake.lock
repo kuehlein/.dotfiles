@@ -64,11 +64,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796771049,
-        "narHash": "sha256-ju4PMDIUmXLOTupkXMxM0XMQL1UL31TVUowuNY/KRas=",
+        "lastModified": 1796773543,
+        "narHash": "sha256-5BqNBBBcudLw1d8yf8Wa5G5X8NvYbHHlf4tI66bnAHc=",
         "owner": "kuehlein",
         "repo": "neovim-config",
-        "rev": "86c1057fd105b7582577d1ae99dd02b7fc3c5d34",
+        "rev": "b734ca03d888688857c37a5182127af4dfc1f3ed",
         "type": "github"
       },
       "original": {
