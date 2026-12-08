@@ -133,19 +133,21 @@ Scope {
                 Scratchpad {
                     id: scratchpad
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: trayWell.left
+                    anchors.right: sysTray.left
                     anchors.rightMargin: scratchpad.visible ? 6 : 0
                 }
                 /*=== ============================== ===*/
 
-                /*=== Notification area: tray icons + clock in a sunken Win95 well ===*/
+                /*=== Notification area (Chicago95): flat status icons, then the
+                     clock alone in its own sunken box at the far right. Matches
+                     the Chicago95 panel, where only the clock plugin is framed. ===*/
                 Item {
-                    id: trayWell
+                    id: clockWell
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.right: parent.right
                     anchors.rightMargin: 12
                     height: parent.height - root.wellInset
-                    width: sysTray.width + 16
+                    width: clock.implicitWidth + 14
                     Rectangle {
                         anchors.fill: parent
                         color: Config.colors.base
@@ -153,9 +155,16 @@ Scope {
                     Bevel {
                         sunken: true
                     }
-                    SysTray {
-                        id: sysTray
+                    ClockWidget {
+                        id: clock
+                        anchors.centerIn: parent
                     }
+                }
+                SysTray {
+                    id: sysTray
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: clockWell.left
+                    anchors.rightMargin: 8
                 }
                 /*=== =============================== ===*/
             }

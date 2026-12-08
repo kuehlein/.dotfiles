@@ -7,22 +7,71 @@ import Quickshell.Services.SystemTray
 
 import ".."
 
-/* [nixos fork] Win95 notification area, with colourful Chicago95 status icons:
- * a speaker that reflects mute and a battery meter that reflects charge level +
- * charging state, then the SNI tray icons in their own colours, then the clock.
- * Sits inside the sunken well in Bar.qml. */
+/* [nixos fork] Chicago95 notification area: FLAT status icons on the panel
+ * (no frame — only the clock gets a sunken box, over in Bar.qml), in Win95
+ * order: the SNI application icons, then network, battery and volume as
+ * colourful Chicago95 status icons. Each icon is clickable; volume also takes
+ * scroll. The clock lives in its own box in Bar.qml, to our right. */
 RowLayout {
     id: sysTrayRow
-    anchors.centerIn: parent
-    spacing: 8
+    spacing: 6
 
-    readonly property int iconSize: 18
+    readonly property int iconSize: 16
 
-    // Volume: colourful Chicago95 speaker; muted shows the crossed-out icon.
+    // --- SNI application tray icons (e.g. fcitx5), in their own colours ---
+    Repeater {
+        id: sysTray
+        model: SystemTray.items
+
+        MouseArea {
+            id: trayItem
+            property SystemTrayItem item: modelData
+            Layout.preferredWidth: sysTrayRow.iconSize
+            Layout.preferredHeight: sysTrayRow.iconSize
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+
+            // Left-click activates the item (Win95); right-click (or a
+            // menu-only item) opens its context menu.
+            onClicked: event => {
+                if (event.button === Qt.RightButton || item.onlyMenu) {
+                    if (item.hasMenu)
+                        menu.open();
+                } else {
+                    item.activate();
+                }
+                event.accepted = true;
+            }
+
+            QsMenuAnchor {
+                id: menu
+                menu: trayItem.item.menu
+                anchor.window: taskbar
+                anchor.rect.x: trayItem.mapToItem(null, 0, 0).x
+                anchor.rect.y: taskbar.height - 10
+                anchor.rect.height: trayItem.height
+                anchor.edges: Edges.Bottom
+            }
+
+            IconImage {
+                id: trayIcon
+                source: trayItem.item.icon
+                anchors.fill: parent
+                opacity: trayHover.hovered || menu.visible ? 1 : 0.9
+            }
+            HoverHandler {
+                id: trayHover
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                cursorShape: Qt.PointingHandCursor
+            }
+        }
+    }
+
+    // --- Network: colourful Chicago95 "Network Neighborhood" icon — two
+    //     computers when connected, the red-X variant when offline ---
     Image {
-        id: volume
-        property bool muted: false
-        source: Quickshell.iconPath(muted ? "audio-volume-muted" : "audio-volume-high", true)
+        id: network
+        property bool connected: false
+        source: Quickshell.iconPath(connected ? "network-idle" : "network-offline", true)
         sourceSize.width: sysTrayRow.iconSize
         sourceSize.height: sysTrayRow.iconSize
         Layout.preferredWidth: sysTrayRow.iconSize
@@ -30,24 +79,42 @@ RowLayout {
         fillMode: Image.PreserveAspectFit
         smooth: true
 
+        // Primary connected device type (prefer wired over wifi).
         Process {
-            id: volumeProcess
+            id: netProcess
             running: true
-            command: ["sh", "-c", "pactl get-sink-mute @DEFAULT_SINK@"]
-            stdout: SplitParser {
-                onRead: data => volume.muted = data.indexOf("yes") !== -1
+            command: ["sh", "-c", "nmcli -t -f TYPE,STATE device status"]
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    var c = false;
+                    var lines = this.text.split("\n");
+                    for (var i = 0; i < lines.length; i++) {
+                        var p = lines[i].split(":");
+                        if (p.length >= 2 && p[1] === "connected" && p[0] !== "loopback") {
+                            c = true;
+                            break;
+                        }
+                    }
+                    network.connected = c;
+                }
             }
         }
         Timer {
-            interval: 2000
+            interval: 8000
             running: true
             repeat: true
-            onTriggered: volumeProcess.running = true
+            onTriggered: netProcess.running = true
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Quickshell.execDetached(["sh", "-c",
+                "c=$(nmcli -t -f TYPE,STATE,CONNECTION device status | grep -m1 ':connected:' | cut -d: -f3); notify-send -i network-wireless Network \"${c:-Disconnected}\""])
         }
     }
 
-    // Battery: colourful Chicago95 meter. The icon name encodes the charge
-    // bucket (000/020/.../100) plus charging; caution when critically low.
+    // --- Battery: colourful Chicago95 meter (level + charging) ---
     Image {
         id: battery
         property int level: 100
@@ -112,51 +179,57 @@ RowLayout {
                 statusProcess.running = true;
             }
         }
-    }
 
-    // SNI tray icons in their own colours (flat, no drop shadow).
-    Repeater {
-        id: sysTray
-        model: SystemTray.items
-
+        // Click shows the exact charge % (Win95 power meter detail).
         MouseArea {
-            id: trayItem
-            property SystemTrayItem item: modelData
-            implicitWidth: Config.settings.bar.trayIconSize
-            implicitHeight: Config.settings.bar.trayIconSize
-
-            onClicked: event => {
-                if (item.hasMenu)
-                    menu.open();
-                event.accepted = true;
-            }
-
-            // TODO: bespoke Win95 menu instead of QsMenu.
-            QsMenuAnchor {
-                id: menu
-                menu: trayItem.item.menu
-                anchor.window: taskbar
-                anchor.rect.x: taskbar.width - (sysTrayRow.width - trayItem.x)
-                anchor.rect.y: taskbar.height - 10
-                anchor.rect.height: trayItem.height
-                anchor.edges: Edges.Bottom
-            }
-
-            IconImage {
-                id: trayIcon
-                source: trayItem.item.icon
-                anchors.fill: parent
-                opacity: mouse.hovered || menu.visible ? 1 : 0.9
-            }
-            HoverHandler {
-                id: mouse
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                cursorShape: Qt.PointingHandCursor
-            }
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Quickshell.execDetached(["notify-send", "-i", battery.iconName(),
+                "Battery", battery.level + "% — " + (battery.charging ? "charging" : "on battery")])
         }
     }
 
-    ClockWidget {
-        id: clockWidget
+    // --- Volume: colourful Chicago95 speaker; click = mute, scroll = adjust ---
+    Image {
+        id: volume
+        property bool muted: false
+        source: Quickshell.iconPath(muted ? "audio-volume-muted" : "audio-volume-high", true)
+        sourceSize.width: sysTrayRow.iconSize
+        sourceSize.height: sysTrayRow.iconSize
+        Layout.preferredWidth: sysTrayRow.iconSize
+        Layout.preferredHeight: sysTrayRow.iconSize
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+
+        Process {
+            id: volumeProcess
+            running: true
+            command: ["sh", "-c", "pactl get-sink-mute @DEFAULT_SINK@"]
+            stdout: SplitParser {
+                onRead: data => volume.muted = data.indexOf("yes") !== -1
+            }
+        }
+        Timer {
+            interval: 2000
+            running: true
+            repeat: true
+            onTriggered: volumeProcess.running = true
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                Quickshell.execDetached(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"]);
+                volume.muted = !volume.muted; // optimistic; the poll corrects it
+            }
+        }
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                Quickshell.execDetached(["pactl", "set-sink-volume", "@DEFAULT_SINK@",
+                    event.angleDelta.y > 0 ? "+5%" : "-5%"]);
+            }
+        }
     }
 }
