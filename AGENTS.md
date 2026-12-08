@@ -76,6 +76,13 @@ live machine; **leave those to the owner.** Validate without activating (no sudo
 - **Work in progress:** there is **no disk encryption yet**. The Chicago95 / Win95 theming flip
   is **complete in-tree** (pending the owner's `switch`); `theme.nix` is the single-source token
   model. Read `docs/ROADMAP.md` before touching theming, boot, or disk configuration.
+- **Replicating Chicago95 — use the real source, not memory.** When matching Chicago95's look
+  (icons, spacing, colours, geometry), **cross-reference and measure/extract from the actual
+  artifacts** instead of recreating from memory: the installed Chicago95 icon theme
+  (`/etc/profiles/per-user/kuehlein/share/icons/Chicago95` — search by name, then render
+  candidates with a throwaway `qs -p <dir>` and compare by screenshot), real Chicago95
+  screenshots, `theme.nix`, and existing in-repo assets. Hand-drawing icons or eyeballing
+  spacing from memory has repeatedly been wrong and cost iterations — **look it up and measure.**
 
 ## Safety / boundaries
 

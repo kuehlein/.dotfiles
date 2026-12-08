@@ -30,20 +30,20 @@ Item {
 
     RowLayout {
         id: row
-        spacing: 16
+        spacing: 12
 
         // --- Notification sparkle: toggles mako do-not-disturb (grey + slash
         //     when silenced) ---
         Image {
             id: notif
             property bool dnd: false
-            source: Qt.resolvedUrl(dnd ? "../icons/notification-dnd.svg" : "../icons/notification.svg")
+            source: Qt.resolvedUrl(dnd ? "../icons/notification-dnd.png" : "../icons/notification.png")
             sourceSize.width: root.iconSize
             sourceSize.height: root.iconSize
             Layout.preferredWidth: root.iconSize
             Layout.preferredHeight: root.iconSize
             fillMode: Image.PreserveAspectFit
-            smooth: true
+            smooth: false // crisp pixel-art — extracted from the Chicago95 panel
 
             Process {
                 id: dndProcess
