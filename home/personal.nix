@@ -1,7 +1,10 @@
 # Personal user profile (kuehlein) = shared base + personal identity, the GitHub
 # SSH setup, and personal device shortcuts (none of which belong in common.nix).
 { ... }: {
-  imports = [ ./common.nix ];
+  imports = [
+    ./common.nix
+    ./programs/fcitx5.nix # CJK input methods (kuehlein only)
+  ];
 
   programs.git.settings = {
     # Git identity (per-user; work.nix sets its own).
