@@ -74,7 +74,6 @@ Singleton {
                 property JsonObject bar: JsonObject {
                     property int fontSize: 12
                     property int trayIconSize: 16
-                    property bool monochromeTrayIcons: true
                 }
 
                 onCurrentThemeChanged: {

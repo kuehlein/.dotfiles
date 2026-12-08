@@ -4,29 +4,31 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.SystemTray
-import QtQuick.Effects
 
 import ".."
 
-/* [nixos fork] Win95 notification area: volume + battery as themed Material
- * Symbols glyphs (icon-only, like the real Win95 tray — the battery glyph
- * reflects charge level and the speaker reflects mute, no inline numbers), then
- * the SNI tray icons (flat, no drop shadow), then the clock. Sits inside the
- * sunken well in Bar.qml. */
+/* [nixos fork] Win95 notification area, with colourful Chicago95 status icons:
+ * a speaker that reflects mute and a battery meter that reflects charge level +
+ * charging state, then the SNI tray icons in their own colours, then the clock.
+ * Sits inside the sunken well in Bar.qml. */
 RowLayout {
     id: sysTrayRow
     anchors.centerIn: parent
     spacing: 8
 
-    // Volume: speaker glyph. volume_off when muted, else volume_up.
-    Text {
+    readonly property int iconSize: 18
+
+    // Volume: colourful Chicago95 speaker; muted shows the crossed-out icon.
+    Image {
         id: volume
         property bool muted: false
-        text: muted ? "" : ""
-        font.family: iconFont.name
-        font.pixelSize: 18
-        color: Config.colors.text
-        verticalAlignment: Text.AlignVCenter
+        source: Quickshell.iconPath(muted ? "audio-volume-muted" : "audio-volume-high", true)
+        sourceSize.width: sysTrayRow.iconSize
+        sourceSize.height: sysTrayRow.iconSize
+        Layout.preferredWidth: sysTrayRow.iconSize
+        Layout.preferredHeight: sysTrayRow.iconSize
+        fillMode: Image.PreserveAspectFit
+        smooth: true
 
         Process {
             id: volumeProcess
@@ -44,31 +46,33 @@ RowLayout {
         }
     }
 
-    // Battery: glyph reflects charge level + charging state (Win95 power-meter
-    // style — the icon conveys roughly how full it is; no number).
-    Text {
+    // Battery: colourful Chicago95 meter. The icon name encodes the charge
+    // bucket (000/020/.../100) plus charging; caution when critically low.
+    Image {
         id: battery
         property int level: 100
         property bool charging: false
         property bool lowNotified: false
 
-        text: charging ? ""      // battery_charging_full
-            : level <= 10 ? ""   // battery_alert
-            : level <= 24 ? ""   // battery_1_bar
-            : level <= 39 ? ""   // battery_2_bar
-            : level <= 54 ? ""   // battery_3_bar
-            : level <= 69 ? ""   // battery_4_bar
-            : level <= 84 ? ""   // battery_5_bar
-            : level <= 97 ? ""   // battery_6_bar
-            : ""                 // battery_full
-        font.family: iconFont.name
-        font.pixelSize: 18
-        color: Config.colors.text
-        verticalAlignment: Text.AlignVCenter
+        function iconName() {
+            if (!charging && level <= 10)
+                return "battery-caution";
+            var bucket = Math.min(100, Math.max(0, Math.round(level / 20) * 20));
+            var name = "battery-" + ("00" + bucket).slice(-3);
+            return charging ? name + "-charging" : name;
+        }
+
+        source: Quickshell.iconPath(iconName(), true)
+        sourceSize.width: sysTrayRow.iconSize
+        sourceSize.height: sysTrayRow.iconSize
+        Layout.preferredWidth: sysTrayRow.iconSize
+        Layout.preferredHeight: sysTrayRow.iconSize
+        fillMode: Image.PreserveAspectFit
+        smooth: true
 
         Process {
             id: batteryNotify
-            command: ["notify-send", "-u", "critical", "-i", "battery-low", "Low Battery", "Battery at 10% — plug in your charger."]
+            command: ["notify-send", "-u", "critical", "-i", "battery-caution", "Low Battery", "Battery at 10% — plug in your charger."]
         }
         // Charge %.
         Process {
@@ -110,7 +114,7 @@ RowLayout {
         }
     }
 
-    // SNI tray icons — flat (no drop shadow); desaturated when monochrome is set.
+    // SNI tray icons in their own colours (flat, no drop shadow).
     Repeater {
         id: sysTray
         model: SystemTray.items
@@ -142,17 +146,7 @@ RowLayout {
                 id: trayIcon
                 source: trayItem.item.icon
                 anchors.fill: parent
-                visible: !Config.settings.bar.monochromeTrayIcons
-            }
-            Loader {
-                anchors.fill: trayIcon
-                active: Config.settings.bar.monochromeTrayIcons
-                sourceComponent: MultiEffect {
-                    source: trayIcon
-                    saturation: -1.0
-                    contrast: 0.7
-                    opacity: mouse.hovered || menu.visible ? 1 : 0.8
-                }
+                opacity: mouse.hovered || menu.visible ? 1 : 0.9
             }
             HoverHandler {
                 id: mouse

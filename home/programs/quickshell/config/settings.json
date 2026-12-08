@@ -2,7 +2,6 @@
   "settings": {
     "bar": {
       "fontSize": 12,
-      "monochromeTrayIcons": true,
       "trayIconSize": 16
     },
     "currentTheme": "chicago95",
