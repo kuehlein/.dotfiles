@@ -14,7 +14,7 @@ import ".."
  * scroll. The clock lives in its own box in Bar.qml, to our right. */
 RowLayout {
     id: sysTrayRow
-    spacing: 6
+    spacing: 10
 
     readonly property int iconSize: 16
 
@@ -66,12 +66,12 @@ RowLayout {
         }
     }
 
-    // --- Network: colourful Chicago95 "Network Neighborhood" icon — two
-    //     computers when connected, the red-X variant when offline ---
+    // --- Network: Chicago95 wifi signal bars (coloured by strength), the
+    //     wired icon on ethernet, the disconnected icon when down ---
     Image {
         id: network
-        property bool connected: false
-        source: Quickshell.iconPath(connected ? "network-idle" : "network-offline", true)
+        property string iconName: "network-wireless-disconnected"
+        source: Quickshell.iconPath(iconName, true)
         sourceSize.width: sysTrayRow.iconSize
         sourceSize.height: sysTrayRow.iconSize
         Layout.preferredWidth: sysTrayRow.iconSize
@@ -79,23 +79,24 @@ RowLayout {
         fillMode: Image.PreserveAspectFit
         smooth: true
 
-        // Primary connected device type (prefer wired over wifi).
+        // Emits "wifi:<signal%>" on wifi, else "ethernet" or "none".
         Process {
             id: netProcess
             running: true
-            command: ["sh", "-c", "nmcli -t -f TYPE,STATE device status"]
+            command: ["sh", "-c", "sig=$(nmcli -t -f ACTIVE,SIGNAL device wifi | grep \"^yes:\" | cut -d: -f2 | head -1); if [ -n \"$sig\" ]; then echo \"wifi:$sig\"; elif nmcli -t -f TYPE,STATE device status | grep -q \"^ethernet:connected\"; then echo ethernet; else echo none; fi"]
             stdout: StdioCollector {
                 onStreamFinished: {
-                    var c = false;
-                    var lines = this.text.split("\n");
-                    for (var i = 0; i < lines.length; i++) {
-                        var p = lines[i].split(":");
-                        if (p.length >= 2 && p[1] === "connected" && p[0] !== "loopback") {
-                            c = true;
-                            break;
-                        }
+                    var s = this.text.trim();
+                    if (s.indexOf("wifi:") === 0) {
+                        var sig = parseInt(s.substring(5));
+                        var b = sig >= 80 ? "100" : sig >= 55 ? "75"
+                            : sig >= 30 ? "50" : sig >= 10 ? "25" : "00";
+                        network.iconName = "network-wireless-" + b;
+                    } else if (s === "ethernet") {
+                        network.iconName = "network-wired";
+                    } else {
+                        network.iconName = "network-wireless-disconnected";
                     }
-                    network.connected = c;
                 }
             }
         }
