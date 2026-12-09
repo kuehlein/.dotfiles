@@ -32,7 +32,7 @@ Item {
         id: row
         spacing: 12
 
-        // --- Notification sparkle: toggles mako do-not-disturb (grey + slash
+        // --- Notification bell: toggles swaync do-not-disturb (grey + slash
         //     when silenced) ---
         Image {
             id: notif
@@ -48,9 +48,9 @@ Item {
             Process {
                 id: dndProcess
                 running: true
-                command: ["sh", "-c", "makoctl mode"]
+                command: ["sh", "-c", "swaync-client -sw -D"] // prints true/false; -sw = don't hang if swaync is down
                 stdout: StdioCollector {
-                    onStreamFinished: notif.dnd = this.text.indexOf("do-not-disturb") !== -1
+                    onStreamFinished: notif.dnd = this.text.trim() === "true"
                 }
             }
             Timer {
@@ -67,7 +67,7 @@ Item {
                 onEntered: root.showTip(notif, notif.dnd ? "Do Not Disturb (on)" : "Notifications")
                 onExited: root.hideTip()
                 onClicked: {
-                    Quickshell.execDetached(["makoctl", "mode", "-t", "do-not-disturb"]);
+                    Quickshell.execDetached(["swaync-client", "-d"]);
                     notif.dnd = !notif.dnd; // optimistic; the poll corrects it
                     root.showTip(notif, notif.dnd ? "Do Not Disturb (on)" : "Notifications");
                 }

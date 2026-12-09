@@ -7,7 +7,7 @@
     ./programs/git.nix
     ./programs/gtk.nix
     ./programs/kitty.nix
-    ./programs/mako.nix
+    ./programs/swaync.nix
     ./programs/quickshell
     ./programs/presenterm.nix
     ./programs/sway.nix
@@ -36,7 +36,7 @@
     neovim-config.packages.${pkgs.stdenv.hostPlatform.system}.default
 
     # Desktop / Wayland session tools
-    fastfetch grim gvfs libnotify mako nemo quickshell slurp swappy wl-clipboard
+    fastfetch grim gvfs libnotify nemo quickshell slurp swappy wl-clipboard
 
     # Input-method config GUI
     qt6Packages.fcitx5-configtool

@@ -29,9 +29,11 @@
     selection     = "000080";
     selectionText = "ffffff";
 
-    # Tooltip / notification balloon — pale yellow. Chicago95's xfce-notify bg
-    # and the taskbar tooltips (home/programs/mako.nix; quickshell SysTray tip).
+    # Tooltip / notification balloon — pale yellow (Chicago95 xfce-notify bg +
+    # the taskbar tooltips); tooltipShade = the balloon's hard Win95 drop shadow.
+    # Used by home/programs/swaync.nix + the quickshell SysTray tip.
     tooltip       = "ffffe1";
+    tooltipShade  = "494940";
 
     # Window borders (sway client.*). Chicago95's window frame is silver
     # (xfwm4 border_color #c0c0c0) regardless of focus; we keep the authentic
