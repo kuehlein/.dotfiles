@@ -387,6 +387,7 @@ Item {
         id: volPopup
         property real volCenterX: 0
         visible: false
+        grabFocus: true // first click hits the slider/mute, not just focus (see langMenu)
         anchor.window: taskbar
         anchor.rect.x: Math.max(2, volPopup.volCenterX - volPopup.implicitWidth / 2)
         anchor.rect.y: -volPopup.implicitHeight - 3
@@ -495,6 +496,10 @@ Item {
         id: langMenu
         property real anchorX: 0
         visible: false
+        // Grab input while open so the FIRST click selects. Without a grab, sway
+        // spends the first click focusing this new surface and only the second
+        // one reaches the menu item; a grab also closes it on an outside click.
+        grabFocus: true
         anchor.window: taskbar
         anchor.rect.x: Math.max(2, langMenu.anchorX - langMenu.implicitWidth / 2)
         anchor.rect.y: -langMenu.implicitHeight - 3
