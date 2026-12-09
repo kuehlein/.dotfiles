@@ -11,7 +11,7 @@
 # swayosd is GTK4 and does NOT inherit the GTK3 Chicago95 theme, so the look is
 # fully themed here: the silver raised Win95 panel (same bevel as the taskbar /
 # swaync panel) with a sunken navy progress bar. Palette from theme.nix.
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
   theme = import ../../theme.nix;
   c = theme.colors;
@@ -73,5 +73,18 @@ in {
       window#osd segment { margin-left: 2px; }
       window#osd segment:first-child { margin-left: 0; }
     '';
+  };
+
+  # The home-manager module ties swayosd-server to graphical-session.target with a
+  # ConditionEnvironment=WAYLAND_DISPLAY. On this host graphical-session.target is
+  # reached BEFORE sway imports WAYLAND_DISPLAY into the systemd user environment,
+  # so the condition fails and the service is SKIPPED at boot (swaync only survives
+  # because it is D-Bus-activated; swayosd has no such fallback). Retarget it to
+  # sway-session.target — started AFTER the env import, like swaync-fullscreen-inhibit
+  # — so the condition passes and it starts reliably on login.
+  systemd.user.services.swayosd = {
+    Unit.After = lib.mkForce [ "sway-session.target" ];
+    Unit.PartOf = lib.mkForce [ "sway-session.target" ];
+    Install.WantedBy = lib.mkForce [ "sway-session.target" ];
   };
 }
