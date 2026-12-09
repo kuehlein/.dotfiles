@@ -32,11 +32,18 @@ Item {
         id: row
         spacing: 12
 
-        // --- Notification bell: toggles swaync do-not-disturb (grey + slash
-        //     when silenced) ---
+        // --- Notification bell: left-click opens the control center, right-click
+        //     toggles do-not-disturb (grey + slash when silenced). The current
+        //     notification count shows in the hover tooltip. ---
         Image {
             id: notif
             property bool dnd: false
+            property int count: 0
+            function tip() {
+                return dnd ? "Do Not Disturb (on)"
+                    : count > 0 ? count + (count === 1 ? " Notification" : " Notifications")
+                    : "Notifications";
+            }
             source: Qt.resolvedUrl(dnd ? "../icons/notification-dnd.png" : "../icons/notification.png")
             sourceSize.width: root.iconSize
             sourceSize.height: root.iconSize
@@ -53,23 +60,40 @@ Item {
                     onStreamFinished: notif.dnd = this.text.trim() === "true"
                 }
             }
+            Process {
+                id: countProcess
+                running: true
+                command: ["sh", "-c", "swaync-client -sw -c"] // waiting notification count
+                stdout: StdioCollector {
+                    onStreamFinished: notif.count = parseInt(this.text.trim()) || 0
+                }
+            }
             Timer {
                 interval: 3000
                 running: true
                 repeat: true
-                onTriggered: dndProcess.running = true
+                onTriggered: {
+                    dndProcess.running = true;
+                    countProcess.running = true;
+                }
             }
 
             MouseArea {
                 anchors.fill: parent
                 hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
-                onEntered: root.showTip(notif, notif.dnd ? "Do Not Disturb (on)" : "Notifications")
+                onEntered: root.showTip(notif, notif.tip())
                 onExited: root.hideTip()
-                onClicked: {
-                    Quickshell.execDetached(["swaync-client", "-d"]);
-                    notif.dnd = !notif.dnd; // optimistic; the poll corrects it
-                    root.showTip(notif, notif.dnd ? "Do Not Disturb (on)" : "Notifications");
+                onClicked: event => {
+                    if (event.button === Qt.RightButton) {
+                        Quickshell.execDetached(["swaync-client", "-d"]); // toggle DND
+                        notif.dnd = !notif.dnd; // optimistic; the poll corrects it
+                    } else {
+                        Quickshell.execDetached(["swaync-client", "-sw", "-t"]); // open control center
+                    }
+                    root.showTip(notif, notif.tip());
+                    event.accepted = true;
                 }
             }
         }

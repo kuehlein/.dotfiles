@@ -97,14 +97,25 @@ bindsym $mod+Shift+s exec grim -g "$(slurp)" - | swappy -f -
 
 
 # ===================== MEDIA & HARDWARE KEYS ====================
-# Volume (PipeWire via pactl); --locked so they work on the lock screen.
-bindsym --locked XF86AudioRaiseVolume exec pactl set-sink-volume @DEFAULT_SINK@ +5%
-bindsym --locked XF86AudioLowerVolume exec pactl set-sink-volume @DEFAULT_SINK@ -5%
-bindsym --locked XF86AudioMute exec pactl set-sink-mute @DEFAULT_SINK@ toggle
-bindsym --locked XF86AudioMicMute exec pactl set-source-mute @DEFAULT_SOURCE@ toggle
-# Screen brightness (brightnessctl).
-bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
-bindsym --locked XF86MonBrightnessDown exec brightnessctl set 5%-
+# Volume / mic / brightness via SwayOSD (home/programs/swayosd.nix): swayosd-client
+# performs the action AND shows a Win95 on-screen bar. (pactl was bound here but
+# isn't installed — this is PipeWire; swayosd drives wpctl/brightnessctl itself.)
+# --locked so they work on the lock screen.
+bindsym --locked XF86AudioRaiseVolume  exec swayosd-client --output-volume raise --max-volume 100
+bindsym --locked XF86AudioLowerVolume  exec swayosd-client --output-volume lower
+bindsym --locked XF86AudioMute         exec swayosd-client --output-volume mute-toggle
+bindsym --locked XF86AudioMicMute      exec swayosd-client --input-volume mute-toggle
+bindsym --locked XF86MonBrightnessUp   exec swayosd-client --brightness raise
+bindsym --locked XF86MonBrightnessDown exec swayosd-client --brightness lower
+# =================================================================
+
+
+# ===================== NOTIFICATIONS (swaync) ===================
+# The control center (notification history + widgets) is otherwise only
+# reachable from the taskbar bell. -sw = don't hang if swaync is momentarily
+# down (matches SysTray.qml's style).
+bindsym $mod+n       exec swaync-client -sw -t   # toggle the control center
+bindsym $mod+Shift+n exec swaync-client -sw -d   # toggle Do Not Disturb
 # =================================================================
 
 
