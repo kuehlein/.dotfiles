@@ -29,6 +29,10 @@
     selection     = "000080";
     selectionText = "ffffff";
 
+    # Tooltip / notification balloon — pale yellow. Chicago95's xfce-notify bg
+    # and the taskbar tooltips (home/programs/mako.nix; quickshell SysTray tip).
+    tooltip       = "ffffe1";
+
     # Window borders (sway client.*). Chicago95's window frame is silver
     # (xfwm4 border_color #c0c0c0) regardless of focus; we keep the authentic
     # silver frame for the focused window and dim unfocused ones to gray for a
