@@ -29,9 +29,10 @@
     selection     = "000080";
     selectionText = "ffffff";
 
-    # Tooltip / notification balloon — pale yellow (Chicago95 xfce-notify bg +
-    # the taskbar tooltips); tooltipShade = the balloon's hard Win95 drop shadow.
-    # Used by home/programs/swaync.nix + the quickshell SysTray tip.
+    # Win95 tooltip pale-yellow — the taskbar's hover tooltips (quickshell
+    # SysTray.qml hardcodes this same value). tooltipShade is the hard Win95 drop
+    # shadow under swaync's notification panel (home/programs/swaync.nix); the
+    # panel itself is the silver `surface` face, not this yellow.
     tooltip       = "ffffe1";
     tooltipShade  = "494940";
 
