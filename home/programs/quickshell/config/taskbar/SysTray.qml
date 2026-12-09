@@ -557,6 +557,11 @@ Item {
                                 "/controller", "org.fcitx.Fcitx.Controller1", "SetCurrentIM", "s", modelData.im]);
                             lang.im = modelData.im;
                             langMenu.visible = false;
+                            // grabFocus took the keyboard for the menu; sway won't return it on
+                            // its own, so hand it back to the window you were in (e.g. nvim) —
+                            // otherwise you can't type or hit Esc until you click it. See SwayTree.
+                            if (SwayTree.focusedConId >= 0)
+                                Quickshell.execDetached(["swaymsg", "[con_id=" + SwayTree.focusedConId + "]", "focus"]);
                         }
                     }
                 }

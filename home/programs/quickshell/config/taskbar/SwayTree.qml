@@ -20,6 +20,10 @@ Singleton {
     property var scratchpad: []
     // Title of the currently focused window (shown on the active ws tab).
     property string focusedTitle: ""
+    // con_id of the last focused window. Sticky: NOT cleared when a refresh finds
+    // no focused view (e.g. while a bar popup holds the keyboard), so a bar menu
+    // can hand focus back to the window you were in. See SysTray langMenu.
+    property int focusedConId: -1
 
     // Windows on a given workspace number (used by the workspace tabs).
     function windowsFor(wsNum) {
@@ -60,8 +64,10 @@ Singleton {
                 conId: node.id,
                 focused: node.focused === true
             });
-            if (node.focused === true)
+            if (node.focused === true) {
                 root.focusedTitle = node.name || id || "";
+                root.focusedConId = node.id; // sticky (see property decl), so not reset in _parse
+            }
         }
         var kids = (node.nodes || []).concat(node.floating_nodes || []);
         for (var i = 0; i < kids.length; i++)
