@@ -36,6 +36,7 @@ Singleton {
     }
 
     property bool openSettingsWindow: false
+    property bool openKeymapsWindow: false // the desktop "Keymaps" launcher toggles this
 
     property alias settings: settingsJsonAdapter.settings
     FileView {

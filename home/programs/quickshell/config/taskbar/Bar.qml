@@ -87,12 +87,9 @@ Scope {
                         root.currentPopup = Config.SystemPopup.AppLauncher;
                     }
                 }
-                Popups.AppLauncher {
-                    id: appLauncher
-                    closeCallback: taskbar.closeAllPopups
-                    menuWidth: taskbar.width / 2
-                    popupWidth: 500
-                    screenHeight: modelData.height
+                Popups.Osd {
+                    id: osd
+                    bar: taskbar
                 }
                 function closeAllPopups() {
                     switch (root.currentPopup) {
@@ -124,6 +121,12 @@ Scope {
                                 root.currentPopup = Config.SystemPopup.None;
                             }
                         }
+                    }
+                    IpcHandler {
+                        target: "osd_" + appLauncherIpc.screenName
+                        function showVolume() { osd.showVolume(); }
+                        function showMic() { osd.showMic(); }
+                        function showBrightness() { osd.showBrightness(); }
                     }
                 }
 
@@ -167,6 +170,17 @@ Scope {
                     anchors.rightMargin: 8
                 }
                 /*=== =============================== ===*/
+            }
+
+            // App launcher — a full-screen overlay. Lives here as a SIBLING of the taskbar
+            // window (like `overlay` below), not nested inside it. It grabs the keyboard via
+            // Exclusive focus (see AppLauncher.qml) so the search field can be typed into;
+            // OnDemand wouldn't steal focus from the terminal with the taskbar also present.
+            // Per-screen via the Variants.
+            Popups.AppLauncher {
+                id: appLauncher
+                closeCallback: taskbar.closeAllPopups
+                popupWidth: 500
             }
 
             /*=== POPUP CLOSING PANEL ===*/

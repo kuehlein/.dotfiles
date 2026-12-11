@@ -52,30 +52,29 @@ Item {
             fillMode: Image.PreserveAspectFit
             smooth: false // crisp pixel-art — extracted from the Chicago95 panel
 
+            // Live DND + count from swaync's subscribe stream ({count,dnd,...} per
+            // change) — instant, vs the old 3s poll that lagged the icon + tooltip
+            // after a keybind/menu toggle.
             Process {
-                id: dndProcess
+                id: subProcess
                 running: true
-                command: ["sh", "-c", "swaync-client -sw -D"] // prints true/false; -sw = don't hang if swaync is down
-                stdout: StdioCollector {
-                    onStreamFinished: notif.dnd = this.text.trim() === "true"
+                command: ["swaync-client", "-s"]
+                stdout: SplitParser {
+                    onRead: line => {
+                        try {
+                            var s = JSON.parse(line);
+                            notif.dnd = s.dnd;
+                            notif.count = s.count;
+                        } catch (e) {}
+                    }
                 }
-            }
-            Process {
-                id: countProcess
-                running: true
-                command: ["sh", "-c", "swaync-client -sw -c"] // waiting notification count
-                stdout: StdioCollector {
-                    onStreamFinished: notif.count = parseInt(this.text.trim()) || 0
-                }
+                // Reconnect if swaync restarts (the stream ends -> running goes false).
+                onRunningChanged: if (!running) subRetry.start()
             }
             Timer {
+                id: subRetry
                 interval: 3000
-                running: true
-                repeat: true
-                onTriggered: {
-                    dndProcess.running = true;
-                    countProcess.running = true;
-                }
+                onTriggered: subProcess.running = true
             }
 
             MouseArea {
@@ -87,12 +86,13 @@ Item {
                 onExited: root.hideTip()
                 onClicked: event => {
                     if (event.button === Qt.RightButton) {
-                        Quickshell.execDetached(["swaync-client", "-d"]); // toggle DND
-                        notif.dnd = !notif.dnd; // optimistic; the poll corrects it
+                        // Win95 tray idiom: right-click opens a small context menu.
+                        bellMenu.anchorX = notif.mapToItem(null, 0, 0).x + notif.width / 2;
+                        bellMenu.visible = !bellMenu.visible;
+                        root.hideTip();
                     } else {
                         Quickshell.execDetached(["swaync-client", "-sw", "-t"]); // open control center
                     }
-                    root.showTip(notif, notif.tip());
                     event.accepted = true;
                 }
             }
@@ -584,6 +584,82 @@ Item {
                             // grabFocus took the keyboard for the menu; sway won't return it on
                             // its own, so hand it back to the window you were in (e.g. nvim) —
                             // otherwise you can't type or hit Esc until you click it. See SwayTree.
+                            if (SwayTree.focusedConId >= 0)
+                                Quickshell.execDetached(["swaymsg", "[con_id=" + SwayTree.focusedConId + "]", "focus"]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Right-click menu for the notification bell (Win95 tray idiom; mirrors langMenu).
+    PopupWindow {
+        id: bellMenu
+        property real anchorX: 0
+        visible: false
+        grabFocus: true // first click lands; outside click dismisses (see langMenu)
+        anchor.window: taskbar
+        anchor.rect.x: Math.max(2, bellMenu.anchorX - bellMenu.implicitWidth / 2)
+        anchor.rect.y: -bellMenu.implicitHeight - 3
+        implicitWidth: 190
+        implicitHeight: bellCol.implicitHeight + 6
+        color: Config.colors.base
+
+        Bevel {}
+
+        Column {
+            id: bellCol
+            anchors.centerIn: parent
+            width: parent.width - 6
+
+            Repeater {
+                model: [
+                    { key: "dnd",   label: "Do Not Disturb" },
+                    { key: "clear", label: "Clear All" },
+                    { key: "open",  label: "Notification Center" }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    width: bellCol.width
+                    height: 24
+                    color: bellItemHover.hovered ? Config.colors.accent : "transparent"
+
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: 6
+                        spacing: 4
+                        Text { // check column: a tick for Do Not Disturb when it's on
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 12
+                            text: (modelData.key === "dnd" && notif.dnd) ? "✓" : ""
+                            renderType: Text.NativeRendering
+                            font.pixelSize: Config.settings.bar.fontSize
+                            color: bellItemHover.hovered ? Config.colors.highlight : Config.colors.text
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.label
+                            font.family: fontMonaco.name
+                            renderType: Text.NativeRendering
+                            font.pixelSize: Config.settings.bar.fontSize
+                            color: bellItemHover.hovered ? Config.colors.highlight : Config.colors.text
+                        }
+                    }
+                    HoverHandler { id: bellItemHover }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (modelData.key === "dnd")
+                                Quickshell.execDetached(["swaync-client", "-d"]);
+                            else if (modelData.key === "clear")
+                                Quickshell.execDetached(["swaync-client", "-C"]);
+                            else
+                                Quickshell.execDetached(["swaync-client", "-sw", "-t"]);
+                            bellMenu.visible = false;
+                            // grabFocus took the keyboard; hand it back to your window (see langMenu).
                             if (SwayTree.focusedConId >= 0)
                                 Quickshell.execDetached(["swaymsg", "[con_id=" + SwayTree.focusedConId + "]", "focus"]);
                         }

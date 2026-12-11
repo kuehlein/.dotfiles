@@ -1,239 +1,241 @@
 import Quickshell
+import Quickshell.Wayland
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
-import Quickshell.Wayland
 import ".."
 import "../utils" as Utils
+import "../taskbar" as Taskbar
 
-/* NOTE:
-*  This entire module is quite a mess, and is likely going to get a complete re-write.
-*  I'm experimenting with creating the entire window frame/designs with SVG in order to
-*  skip the need of creating everything out of rectangles and borders.
-*
-*/
-PopupWindow {
+// [nixos] Win95 "Search" app launcher ($mod+d, or Start > Run...). A layer-shell
+// OVERLAY, not a PopupWindow — an xdg-popup can't take the keyboard without an input
+// grab that the IPC toggle never provides, which is why typing and nav silently did
+// nothing. keyboardFocus Exclusive grabs the keyboard unconditionally so the field
+// receives input (OnDemand won't steal focus from the terminal while the taskbar is up).
+// It also captures $mod+d, so the launcher closes itself on that key (handled below). A
+// sunken entry over
+// a sunken white list well with flat navy-highlight rows (matching the Start menu)
+// and a real Win95 scrollbar. Type to filter; the highlight follows the mouse or the
+// keyboard — arrows, plus Ctrl+J/K (Qwerty) and Ctrl+N/E (Colemak DH); Enter launches,
+// Esc or a click outside closes. openAppLauncher/closeAppLauncher + closeCallback/
+// popupWidth are driven by taskbar/Bar.qml.
+PanelWindow {
     id: root
 
-    property int menuWidth: 0
-    property int popupWidth: 600
-    property int screenHeight: 0
+    property int popupWidth: 500
     property var currentApps: []
+    property int selectedIndex: 0
     property var closeCallback: function () {}
 
-    // Once again, I must mention that these values are confusing but since I want to
-    // capture focus immediately when the app launcher is opened, without the user having
-    // to move their mouse cursor to it; the mess is necessary.
-    anchor.window: taskbar
-    anchor.rect.x: Screen.width / 2 - menuWidth / 2
-    anchor.rect.y: -implicitHeight // open upward (taskbar is at the bottom)
-    implicitWidth: taskbar.width
-    implicitHeight: screenHeight - parentWindow.implicitHeight - 4
+    screen: taskbar.screen
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    anchors {
+        top: true
+        left: true
+        right: true
+        bottom: true
+    }
     color: "transparent"
+    visible: false
 
-    // This is quite hacky, the reason this exists is so the search bar gains immediate focus
-    // when you open the AppLauncher.
+    function moveSelection(d) {
+        if (root.currentApps.length === 0)
+            return;
+        root.selectedIndex = Math.max(0, Math.min(root.currentApps.length - 1, root.selectedIndex + d));
+        appsView.positionViewAtIndex(root.selectedIndex, ListView.Contain);
+    }
+    function launchSelection() {
+        if (root.currentApps.length === 0)
+            return;
+        root.currentApps[root.selectedIndex].execute();
+        root.closeCallback();
+    }
+
+    // Click outside the frame → close.
     MouseArea {
         anchors.fill: parent
-        onClicked: {
-            root.closeCallback();
-        }
+        onClicked: root.closeCallback()
     }
+
     Rectangle {
         id: frame
-        opacity: 0
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom // sit just above the bottom taskbar (popup opens upward)
-        implicitHeight: 350
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: taskbar.implicitHeight + 4 // sit just above the taskbar
         implicitWidth: root.popupWidth
+        implicitHeight: 380
         color: Config.colors.base
-        layer.enabled: true
 
-        property int topOffset: 20
+        // Swallow clicks so clicking the frame doesn't fall through to the backdrop.
+        MouseArea {
+            anchors.fill: parent
+        }
 
         PopupWindowFrame {
-            id: startMenuFrame
+            id: searchFrame
             windowTitle: "Search"
-            windowTitleIcon: "\ue8b6"
+            windowTitleIcon: ""
             windowTitleDecorationWidth: 190
-            Item {
-                id: content
-                anchors.fill: startMenuFrame
-                anchors.margins: 8
-                anchors.topMargin: frame.topOffset + 20
-                clip: true
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    Rectangle {
-                        Layout.alignment: Qt.AlignTop
-                        Layout.fillWidth: true
-                        implicitHeight: 40
-                        color: Config.colors.highlight
-                        border.color: Config.colors.outline
-                        border.width: 1
-                        clip: true
-                        TextField {
-                            id: searchInput
-                            width: parent.width
-                            anchors.centerIn: parent
-                            text: ""
-                            font.pixelSize: 16
-                            font.family: fontMonaco.name
-                            color: Config.colors.text
-                            selectionColor: Config.colors.shadow
-                            padding: 2
-                            selectByMouse: true
-                            cursorVisible: false
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            focus: true
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 9
+                anchors.topMargin: 32 // clear the Win95 title bar
+                spacing: 8
 
-                            background: Rectangle {
-                                color: "transparent"
-                            }
-
-                            Keys.onEscapePressed: {
-                                root.closeCallback();
-                            }
-
-                            Component.onCompleted: {
-                                searchInput.forceActiveFocus();
-                            }
-                            onAccepted: {
-                                if (root.currentApps.length == 1) {
-                                    root.currentApps[0].execute();
-                                    root.closeCallback();
-                                }
-                            }
-                            onTextChanged: {
-                                root.currentApps = Utils.AppSearch.fuzzyQuery(searchInput.text);
-                                //console.log(Utils.AppSearch.fuzzyQuery(searchInput.text)[0].name);
-                            }
+                // --- sunken search entry ---
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 26
+                    color: Config.colors.highlight // white (Chicago95 bg_bright)
+                    Taskbar.Bevel {
+                        sunken: true
+                    }
+                    TextField {
+                        id: searchInput
+                        anchors.fill: parent
+                        anchors.margins: 4
+                        text: ""
+                        font.family: fontMonaco.name // W95FA
+                        font.pixelSize: 14
+                        color: Config.colors.text
+                        selectionColor: Config.colors.accent
+                        selectedTextColor: Config.colors.highlight
+                        selectByMouse: true
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignLeft
+                        focus: true
+                        background: Rectangle {
+                            color: "transparent"
                         }
-                        Rectangle {
-                            implicitHeight: 40
-                            implicitWidth: 40
-                            Layout.alignment: Qt.AlignLeft
-                            color: Config.colors.base
-                            border.color: Config.colors.outline
-                            border.width: 1
-                            Text {
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                anchors.fill: parent
-                                font.family: iconFont.name
-                                font.pixelSize: 24
-                                text: "\ue8b6"
+
+                        Component.onCompleted: searchInput.forceActiveFocus()
+                        onTextChanged: {
+                            root.currentApps = Utils.AppSearch.fuzzyQuery(searchInput.text);
+                            root.selectedIndex = 0;
+                            appsView.positionViewAtBeginning();
+                        }
+                        Keys.onUpPressed: root.moveSelection(-1)
+                        Keys.onDownPressed: root.moveSelection(1)
+                        Keys.onReturnPressed: root.launchSelection()
+                        Keys.onEnterPressed: root.launchSelection()
+                        Keys.onEscapePressed: root.closeCallback()
+                        // Vim navigation. Ctrl+ keeps bare letters typing into the
+                        // filter; both clusters bound so it tracks the system layout.
+                        Keys.onPressed: event => {
+                            // Exclusive keyboard focus captures $mod+d too, so sway never
+                            // sees it to toggle the launcher closed — handle it here instead.
+                            if ((event.modifiers & Qt.MetaModifier) && event.key === Qt.Key_D) {
+                                root.closeCallback();
+                                event.accepted = true;
+                            } else if (event.modifiers & Qt.ControlModifier) {
+                                if (event.key === Qt.Key_J || event.key === Qt.Key_N) {
+                                    root.moveSelection(1);
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_K || event.key === Qt.Key_E) {
+                                    root.moveSelection(-1);
+                                    event.accepted = true;
+                                }
                             }
                         }
                     }
-                    Rectangle {
-                        implicitWidth: parent.width
-                        implicitHeight: parent.height - 60
-                        color: "transparent"
-                        border.color: Config.colors.outline
-                        border.width: 1
-                        clip: true
+                }
+
+                // --- sunken white list well: rows + Win95 scrollbar ---
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    color: Config.colors.highlight // white
+                    Taskbar.Bevel {
+                        sunken: true
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        spacing: 0
 
                         ListView {
                             id: appsView
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
                             model: root.currentApps
-
-                            anchors.fill: parent
-                            anchors.margins: 6
-                            anchors.bottomMargin: 1
-
-                            flickableDirection: Flickable.VerticalFlick
-                            boundsBehavior: Flickable.DragOverBounds
-                            maximumFlickVelocity: 3500
                             clip: true
+                            spacing: 0
+                            boundsBehavior: Flickable.StopAtBounds
 
-                            spacing: 8
-
+                            // Flat navy-highlight row (matches Start-menu MenuItem).
                             delegate: Item {
-                                width: parent.width
-                                height: 40
-                                Button {
-                                    width: parent.width
-                                    height: 40
-                                    opacity: mouse.hovered ? 0.75 : 1
-                                    background: Rectangle {
-                                        anchors.fill: parent
-                                        color: parent.pressed ? Config.colors.shadow : Config.colors.highlight
-                                        border.width: 1
+                                required property var modelData
+                                required property int index
+                                width: ListView.view ? ListView.view.width : 0
+                                height: 24
+
+                                readonly property bool active: index === root.selectedIndex
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    color: parent.active ? Config.colors.accent : "transparent"
+                                }
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 6
+                                    anchors.rightMargin: 4
+                                    spacing: 8
+                                    Image {
+                                        source: Utils.AppSearch.getIcon(modelData.icon)
+                                        sourceSize.width: 16
+                                        sourceSize.height: 16
+                                        Layout.preferredWidth: 16
+                                        Layout.preferredHeight: 16
+                                        fillMode: Image.PreserveAspectFit
+                                        asynchronous: true
                                     }
-                                    onReleased: {
+                                    Text {
+                                        text: modelData.name
+                                        font.family: fontMonaco.name
+                                        font.pixelSize: 14
+                                        color: active ? Config.colors.highlight : Config.colors.text
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                }
+                                HoverHandler {
+                                    onHoveredChanged: if (hovered)
+                                        root.selectedIndex = index
+                                }
+                                TapHandler {
+                                    onTapped: {
                                         modelData.execute();
                                         root.closeCallback();
                                     }
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        spacing: 0
-                                        property var iconPath: Utils.AppSearch.getIcon(modelData.icon)
-                                        Image {
-                                            Layout.leftMargin: 8
-                                            asynchronous: true
-                                            Layout.maximumWidth: 24
-                                            Layout.maximumHeight: 24
-                                            antialiasing: true
-                                            source: parent.iconPath
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            Layout.leftMargin: 8
-                                            Layout.alignment: Qt.AlignLeft
-                                            text: modelData.name
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: mouse
-                                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                        cursorShape: Qt.PointingHandCursor
-                                    }
                                 }
                             }
+                        }
 
-                            ScrollIndicator.horizontal: ScrollIndicator {
-                                active: appsView.moving
-                            }
+                        Win95ScrollBar {
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: 16
+                            target: appsView
                         }
                     }
                 }
             }
         }
-
-        /*=== Animations ===*/
-        OpacityAnimator {
-            id: openAnimation
-            target: frame
-            from: 0
-            to: 1
-            duration: 140
-            easing.type: Easing.OutCubic
-        }
-        OpacityAnimator {
-            id: closeAnimation
-            target: frame
-            from: 1
-            to: 0
-            duration: 80
-            easing.type: Easing.InOutQuad
-            onFinished: root.visible = false
-        }
     }
 
     function openAppLauncher() {
-        root.visible = true;
         root.currentApps = Utils.AppSearch.fuzzyQuery(""); // all apps (Fuzzy all:true)
+        root.selectedIndex = 0;
         searchInput.text = "";
-        openAnimation.start();
+        root.visible = true;
+        appsView.positionViewAtBeginning();
+        // Focus after the surface maps; doing it synchronously doesn't take.
+        Qt.callLater(() => searchInput.forceActiveFocus());
     }
 
     function closeAppLauncher() {
-        closeAnimation.start();
-        // state reset (root.currentPopup -> None) is handled by Bar.closeAllPopups
+        root.visible = false;
     }
 }

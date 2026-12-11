@@ -12,7 +12,6 @@
     ./programs/presenterm.nix
     ./programs/sway.nix
     ./programs/sway-session.nix
-    ./programs/swayosd.nix
     ./programs/swaync-fullscreen-inhibit.nix
     ./programs/zsh.nix
   ];

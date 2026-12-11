@@ -13,6 +13,7 @@ import Quickshell
 
 import "taskbar" as Taskbar
 import "popups" as Popups
+import "desktop" as Desktop
 
 Scope {
     id: root
@@ -42,6 +43,9 @@ Scope {
         id: fontFranklin
         source: "fonts/LibreFranklin-Regular.otf"
     }
+    // Desktop icons BEFORE the taskbar: both are Bottom-layer, and the later-created
+    // surface stacks on top, so this keeps the taskbar clickable above the desktop.
+    Desktop.DesktopIcons {}
     Taskbar.Bar {}
 
     FloatingWindow {
@@ -94,5 +98,10 @@ Scope {
         onClosed: {
             Config.openSettingsWindow = false;
         }
+    }
+
+    Popups.KeymapsWindow {
+        shown: Config.openKeymapsWindow
+        onCloseRequested: Config.openKeymapsWindow = false
     }
 }

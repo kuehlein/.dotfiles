@@ -97,16 +97,19 @@ bindsym $mod+Shift+s exec grim -g "$(slurp)" - | swappy -f -
 
 
 # ===================== MEDIA & HARDWARE KEYS ====================
-# Volume / mic / brightness via SwayOSD (home/programs/swayosd.nix): swayosd-client
-# performs the action AND shows a Win95 on-screen bar. (pactl was bound here but
-# isn't installed — this is PipeWire; swayosd drives wpctl/brightnessctl itself.)
-# --locked so they work on the lock screen.
-bindsym --locked XF86AudioRaiseVolume  exec swayosd-client --output-volume raise --max-volume 100
-bindsym --locked XF86AudioLowerVolume  exec swayosd-client --output-volume lower
-bindsym --locked XF86AudioMute         exec swayosd-client --output-volume mute-toggle
-bindsym --locked XF86AudioMicMute      exec swayosd-client --input-volume mute-toggle
-bindsym --locked XF86MonBrightnessUp   exec swayosd-client --brightness raise
-bindsym --locked XF86MonBrightnessDown exec swayosd-client --brightness lower
+# Each key does the action (wpctl / brightnessctl), then triggers the custom
+# Chicago95 OSD (quickshell popups/Osd.qml) via IPC on the FOCUSED output — the OSD
+# reads the new value itself and shows a Win95 bar + the real Chicago95 icon.
+# --locked so they work on the lock screen. (pactl was bound here originally but
+# isn't installed — this is PipeWire; SwayOSD couldn't show the Chicago95 icon.)
+# $osd expands at key-press time, like $menu does for the app launcher.
+set $osd quickshell ipc call osd_$(swaymsg -t get_outputs -r | jq -r '.[] | select(.focused==true) | .name')
+bindsym --locked XF86AudioRaiseVolume  exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+ -l 1.0 && $osd showVolume
+bindsym --locked XF86AudioLowerVolume  exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && $osd showVolume
+bindsym --locked XF86AudioMute         exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && $osd showVolume
+bindsym --locked XF86AudioMicMute      exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle && $osd showMic
+bindsym --locked XF86MonBrightnessUp   exec brightnessctl set 5%+ && $osd showBrightness
+bindsym --locked XF86MonBrightnessDown exec brightnessctl set 5%- && $osd showBrightness
 # =================================================================
 
 
