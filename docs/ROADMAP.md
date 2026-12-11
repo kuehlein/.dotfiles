@@ -1,6 +1,6 @@
 # Roadmap: cleanup, security, work/personal separation, and Chicago95
 
-*Status: Stages 0–5 done (the Chicago95 flip is live, pending the owner's `switch`); Stage 6 polish + the security capstone next. Last updated 2026-12-05.*
+*Status: Stages 0–5 done and live; Stage 6 in progress — swaync Win95 dialogs + control center, a custom Quickshell OSD (volume/brightness/mic), and Win95 desktop icons + a Keymaps window all shipped. Next: greetd/ReGreet login, Plymouth boot splash, themed swaylock, then the LUKS security capstone. Last updated 2026-12-11.*
 
 Five intertwined efforts, staged so **every stage builds, boots, and is independently revertible**:
 
@@ -145,6 +145,9 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
     W95FA from `theme.nix`; `Config.qml` loads both via marked, additive `FileView`s (the
     upstream "add to the themes list" extension point — stays mergeable); `settings.json`
     `currentTheme = "chicago95"`; `shell.qml` FontLoaders repointed Monaco/Charcoal → W95FA.
+    (Fixed 2026-12-11: the generated JSON was flat, but `Config.qml`'s JsonAdapter expects it
+    nested under `theme` — so the taskbar had been silently rendering the upstream *default*
+    palette, teal accents and all, until `default.nix` was changed to emit `{ theme = … }`.)
   - **Taskbar + Start menu rebuilt** (batches 1–3: `d69ad15`, `9fc6385`, `1f95540`): bottom Win95
     taskbar (Start button, content-labelled workspace tabs, scratchpad indicator, tray, sunken
     clock) + a cascading Start menu (vertical "Nix OS" banner, Programs-by-category, Run /
@@ -165,7 +168,13 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
   - Applies to both users via `common.nix`.
   - *Deferred to backlog:* Qt-app theming (M12, few Qt apps), Quickshell start-menu placeholder
     sysinfo / profile-image + user-visible retroism branding (N4–N6).
-- **Stage 6 — Polish:** Plymouth boot splash; swaync beveled dialogs; themed swaylock; terminal palette; optional startup sound. **greetd + ReGreet** login picker, set up + themed here (replaces `ly`).
+- **Stage 6 — Polish** (in progress):
+  - [x] **swaync Win95 dialogs** — notification balloons are silver Win95 panels (2px bevel + hard drop shadow + Chicago95 close-button pixel art); the **control center** is a Win95 panel: navy title bar, raised "Clear All", a real **Win95 "Do Not Disturb" checkbox**, sunken white notification list. The checkbox needs a 1-line swaync `halign = START` source patch (`home/programs/swaync.nix` `swayncPkg` — swaync is GTK4/libadwaita, which Chicago95 can't theme, so this is user CSS over the custom classes; GTK4 CSS can't left-align a FlowBox button, hence the patch). Taskbar bell: right-click DND menu + live state via `swaync-client -s`. (Critical urgency still bypasses DND.)
+  - [x] **Volume / brightness / mic OSD** — custom Quickshell OSD (`quickshell/config/popups/Osd.qml`): real Chicago95 pixel icons + a navy Win95 level bar on a beveled silver panel, driven by the media keys over IPC. **Replaced SwayOSD** (its icons can't be Chicago95), now removed.
+  - [x] **Win95 desktop icons** (new, unplanned) — `quickshell/config/desktop/` draws app launchers down the left + Keymaps / NixOS-Manual upper-right (48px; **Bottom** layer, above swaybg, so they show on an empty workspace). Icon/command list lives in `quickshell/default.nix`; **Keymaps** opens a Win95 modal of the sway shortcuts (`popups/KeymapsWindow.qml`).
+  - [ ] **greetd + ReGreet** login picker, themed Chicago95 (replaces `ly`).
+  - [ ] **Plymouth** boot splash (`boot.plymouth.theme = "Chicago95"`, from source).
+  - [ ] themed **swaylock**; optional startup sound. (Terminal palette already done in Stage 5.)
 - **🔒 Security capstone — LUKS backup+reinstall** (before any real client data lands).
 
 ### Backlog (unscheduled)
