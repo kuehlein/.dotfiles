@@ -6,8 +6,9 @@ import QtQuick.Layouts
 import ".."
 
 // Opened by the desktop "Keymaps" launcher (DesktopIcons.qml → Config.openKeymapsWindow).
-// A Win95 window listing the sway shortcuts, curated from home/programs/sway-config —
-// keep this list in sync when the keybinds there change. Rendered as a CENTERED
+// A Win95 window listing the sway shortcuts (from home/programs/sway-config) plus the
+// app launcher's own keys (from AppLauncher.qml); keep in sync when either changes.
+// Rendered as a CENTERED
 // layer-shell overlay (not a FloatingWindow) so it carries no sway title/border — just
 // the Win95 frame; the × or a click on the backdrop closes it. shown/closeRequested
 // keep it decoupled from Config so it can be screenshot-tested in isolation.
@@ -35,6 +36,16 @@ PanelWindow {
                 { k: "Super + D", d: "App launcher" },
                 { k: "Super + E", d: "Files" },
                 { k: "Super + N", d: "Notification center" }
+            ]
+        },
+        {
+            title: "App Launcher",
+            binds: [
+                { k: "Type", d: "Filter apps" },
+                { k: "↑ / ↓", d: "Move selection" },
+                { k: "Ctrl+J/K  ·  Ctrl+N/E", d: "Move selection (Qwerty / Colemak)" },
+                { k: "Enter", d: "Launch highlighted app" },
+                { k: "Esc", d: "Close" }
             ]
         },
         {

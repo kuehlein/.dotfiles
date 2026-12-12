@@ -192,10 +192,11 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
     a Fonts/Theme singleton (AUDIT L11; architectural).
   - Programs-submenu scrolling for long categories that clip off-screen (AUDIT L16).
   - clock `SystemClock.precision` Seconds → Minutes (AUDIT N8).
-- **Chicago95 app-launcher rework** (`$mod+d`): the launcher is the old linux-retroism module,
-  functionally patched (opens above the bottom bar, lists all apps) but still retroism-styled —
-  rebuild with the Win95 look (W95FA result rows, a real scrollbar, drop the SVG-experiment cruft;
-  AUDIT N15–N17).
+- **Chicago95 app-launcher rework** (`$mod+d`) — ✅ **done** (2026-12-11): rebuilt as a Win95
+  layer-shell overlay — sunken entry, flat navy-highlight rows (matching the Start menu), a real
+  Win95 scrollbar (`Win95ScrollBar.qml`), keyboard nav (arrows + Ctrl+J/K on Qwerty, Ctrl+N/E on
+  Colemak DH), and **Exclusive** keyboard focus (a `PopupWindow` could not grab the keyboard, so
+  the search field had been dead). SVG-experiment cruft dropped; keys listed in the Keymaps window.
 - **Remove the sway-session debug logs** (`save.log`/`restore.log`) once app-level restore is
   confirmed stable on a reboot (AUDIT L2).
 - 2FA / password hardening (old `flake.nix` TODO) — evaluate alongside the LUKS capstone.
