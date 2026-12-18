@@ -1,6 +1,6 @@
 # Roadmap: cleanup, security, work/personal separation, and Chicago95
 
-*Status: Stages 0–5 done and live; Stage 6 in progress — swaync Win95 dialogs + control center, a custom Quickshell OSD (volume/brightness/mic), and Win95 desktop icons + a Keymaps window all shipped. Next: greetd/ReGreet login, Plymouth boot splash, themed swaylock, then the LUKS security capstone. Last updated 2026-12-11.*
+*Status: Stages 0–5 done and live; Stage 6 in progress — swaync Win95 dialogs + control center, a custom Quickshell OSD (volume/brightness/mic), Win95 desktop icons + a Keymaps window, and the Chicago95 **SDDM login**, all shipped. Next: Plymouth boot splash, themed swaylock, then the LUKS security capstone. Last updated 2026-12-18.*
 
 Five intertwined efforts, staged so **every stage builds, boots, and is independently revertible**:
 
@@ -101,7 +101,7 @@ theme.nix (Win95 tokens)  ─┬─→ sway colors/font/gaps/borders   (home-man
 | Compositor fx | **vanilla Sway** (no SwayFX) | ✅ The flat Win95 look needs no shadows/blur/rounding, so SwayFX earned nothing — reverted to vanilla Sway rather than adding an fx on/off token. |
 | App dark mode | global `color-scheme = prefer-dark` (`gtk.nix` + `programs.dconf`) | ✅ Light Win95 desktop + dark apps. Drives dark GTK4/libadwaita **and** dark Brave ("follow system"). The preference lands only because the dconf backend is enabled (AUDIT M4 root cause). |
 | Notifications | **swaync** (GTK CSS → beveled dialog) | |
-| Login | **greetd + ReGreet** | Set up + themed in Stage 6 (currently `ly`). |
+| Login | **SDDM (Qt6) + Chicago95 theme** | ✅ Stage 6: SDDM with an in-repo Qt6 port of the Chicago95 SDDM theme (charcoal "Enter Network Password" dialog + user dropdown). Supersedes greetd/ReGreet — the only path to the real Chicago95 greeter + a picker. |
 | Boot splash | `boot.plymouth.theme = "Chicago95"` (from source) | |
 
 **Palette (verified from Chicago95 `gtk-3.0/gtk.css`):** `buttonFace #c0c0c0` · `buttonHilight #ffffff` · `buttonLight #dfdfdf` · `buttonShadow #808080` · `buttonDkShadow #000000` · `windowText #000000` · `window #ffffff` · `activeTitle #000080` · `titleText #ffffff` · `inactiveTitle #808080` · `tooltip #ffffe1` · `desktop #008080`. Bevel: raised = `border-color: light dark dark light` + `box-shadow: inset 1px 1px #fff, inset -1px -1px #000`; sunken = inverse. (Quickshell's `NewBorder.qml` already does this.)
@@ -172,7 +172,13 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
   - [x] **swaync Win95 dialogs** — notification balloons are silver Win95 panels (2px bevel + hard drop shadow + Chicago95 close-button pixel art); the **control center** is a Win95 panel: navy title bar, raised "Clear All", a real **Win95 "Do Not Disturb" checkbox**, sunken white notification list. The checkbox needs a 1-line swaync `halign = START` source patch (`home/programs/swaync.nix` `swayncPkg` — swaync is GTK4/libadwaita, which Chicago95 can't theme, so this is user CSS over the custom classes; GTK4 CSS can't left-align a FlowBox button, hence the patch). Taskbar bell: right-click DND menu + live state via `swaync-client -s`. (Critical urgency still bypasses DND.)
   - [x] **Volume / brightness / mic OSD** — custom Quickshell OSD (`quickshell/config/popups/Osd.qml`): real Chicago95 pixel icons + a navy Win95 level bar on a beveled silver panel, driven by the media keys over IPC. **Replaced SwayOSD** (its icons can't be Chicago95), now removed.
   - [x] **Win95 desktop icons** (new, unplanned) — `quickshell/config/desktop/` draws app launchers down the left + Keymaps / NixOS-Manual upper-right (48px; **Bottom** layer, above swaybg, so they show on an empty workspace). Icon/command list lives in `quickshell/default.nix`; **Keymaps** opens a Win95 modal of the sway shortcuts (`popups/KeymapsWindow.qml`).
-  - [ ] **greetd + ReGreet** login picker, themed Chicago95 (replaces `ly`).
+  - [x] **Chicago95 login** — **SDDM (Qt6, Wayland)** + an in-repo Qt6 port of the
+    Chicago95 SDDM theme (`chicago95-sddm-qt6/main.qml` + `display.nix`), replacing
+    `ly`. Supersedes greetd/ReGreet (gtkgreet built + rejected — no user picker).
+    Charcoal, username dropdown (last-user default), auto-focused password, Enter
+    submits. Gotcha: a Qt6 theme's `metadata.desktop` needs `QtVersion=6` or SDDM
+    silently falls back to its default greeter (test-mode misses it; diagnose via
+    `journalctl -b -u display-manager`).
   - [ ] **Plymouth** boot splash (`boot.plymouth.theme = "Chicago95"`, from source).
   - [ ] themed **swaylock**; optional startup sound. (Terminal palette already done in Stage 5.)
 - **🔒 Security capstone — LUKS backup+reinstall** (before any real client data lands).
