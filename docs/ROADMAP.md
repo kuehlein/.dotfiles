@@ -1,6 +1,6 @@
 # Roadmap: cleanup, security, work/personal separation, and Chicago95
 
-*Status: Stages 0–5 done and live; Stage 6 in progress — swaync Win95 dialogs + control center, a custom Quickshell OSD (volume/brightness/mic), Win95 desktop icons + a Keymaps window, and the Chicago95 **SDDM login**, all shipped. Next: Plymouth boot splash, themed swaylock, then the LUKS security capstone. Last updated 2026-12-18.*
+*Status: Stages 0–5 done and live; Stage 6 in progress — swaync Win95 dialogs + control center, a custom Quickshell OSD (volume/brightness/mic), Win95 desktop icons + a Keymaps window, the Chicago95 **SDDM login**, and a Win95-style **Nix OS Plymouth splash**, all shipped. Next: themed swaylock, then the LUKS security capstone. Last updated 2026-12-18.*
 
 Five intertwined efforts, staged so **every stage builds, boots, and is independently revertible**:
 
@@ -179,7 +179,14 @@ Validate each stage without activating: `nixos-rebuild dry-build --flake /etc/ni
     submits. Gotcha: a Qt6 theme's `metadata.desktop` needs `QtVersion=6` or SDDM
     silently falls back to its default greeter (test-mode misses it; diagnose via
     `journalctl -b -u display-manager`).
-  - [ ] **Plymouth** boot splash (`boot.plymouth.theme = "Chicago95"`, from source).
+  - [x] **Plymouth boot splash** — a Win95-style **Nix OS** splash (NixOS snowflake +
+    "Nix OS" on a cloud sky + a solid navy progress fill), built in-repo from a
+    committed background + a small `NixOS95.script` that grows the fill (static
+    background, so no flicker). `home/packages/nixos-plymouth.nix`. Needs
+    `boot.initrd.systemd.enable` (done) **and** `boot.initrd.kernelModules = [ "i915" ]`
+    for early KMS — without it the panel hands off simpledrm→i915 mid-boot and the
+    splash only shows for a fraction of its ~7s. Reuses the Chicago95 Plymouth dialog
+    sprites for a themed LUKS prompt later.
   - [ ] themed **swaylock**; optional startup sound. (Terminal palette already done in Stage 5.)
 - **🔒 Security capstone — LUKS backup+reinstall** (before any real client data lands).
 
